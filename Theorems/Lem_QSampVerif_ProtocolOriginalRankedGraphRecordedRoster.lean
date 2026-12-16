@@ -55,6 +55,23 @@ theorem nativeSourcePristineGraphRawCell_originalBook_priorLog {S : QFHEScheme}
   cases hModes
   rfl
 
+/-- The original minority Pauli addresses are ordered on the same
+physical source square through the private mode-book cast. -/
+theorem nativeSourcePristineGraphRawCell_originalBook_minority {S : QFHEScheme}
+    (P : Prover) (p : RSPPublicSetup) [NeZero p.side] {N N' K m m' : ℕ}
+    (hN : N = N') (hm : m = m') (hK : K = p.side*p.side)
+    (hSize : m ≤ p.side*p.side) (modes : List RSPComputationMode) (hModes : modes.length = K)
+    (cipher : ∀ n, Fin n → RSPAttemptCipherCoins S p.security p.depth) (reference : Question 9)
+    (T : Finset (Fin K)) (f : ↥T → SourceDefectFamily)
+    (cell : NativeSourcePristineGraphRawCell P p N K m hK hSize (cipher N) reference T f) :
+    let actual := nativeSourcePristineGraphRawCell_originalBook P p hN hm hK hSize modes hModes cipher reference T f cell
+    actual.originalGraphMinority = cell.originalGraphMinority := by
+  intro actual
+  subst N'
+  subst m'
+  cases hModes
+  rfl
+
 /-- The pristine reply multiplicity and marked-site normalization
 in a literal recorded graph readout. -/
 noncomputable def NativeSourcePristineGraphRawCell.originalGraphRecordScale {S : QFHEScheme}
