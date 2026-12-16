@@ -15,7 +15,7 @@ namespace QSampVerif.HNTest.NativeMeasurement
 open QAlgorithms QAlgorithms.Complexity HonestSourceEval Distillation NativeFixedTranscript RealCompilerLayout
 open TriorthogonalCCZ TrapCode CCZInjection CCZGlobalPreparationLayout FourRosterReplay
 open OriginalCCZPhysicalBoundaryFamily
-open scoped Classical Matrix
+open scoped Classical Matrix ComplexOrder
 
 noncomputable section
 
@@ -105,6 +105,43 @@ private theorem sum_type_comm {H I : Type*} [Fintype H] [Fintype I] (f : H → I
 
 private theorem sum_range_comm {H : Type*} [Fintype H] (n : ℕ) (f : H → ℕ → ℝ) :
     (∑ h : H, ∑ i ∈ Finset.range n, f h i) = ∑ i ∈ Finset.range n, ∑ h : H, f h i := Finset.sum_comm
+
+/-- The actual pad-family read is real and nonnegative on every pure
+original input and vanishes at missing boundaries. -/
+theorem originalForestActualReadOn_positive
+    (k : ℕ) (members : Roots R → CCZPublicMembers (D lam C))
+    (family : Option (Actual (Vfy := Vfy) (prior := prior) (bank := bank) (retained := retained) (offset := offset)
+      (split := split) (tracks := tracks) (R := R) (beforeCCZ := beforeCCZ) (place := place) (orders := orders) (slots := slots) members k))
+    (G : Matrix (Qubits P.n) (Qubits (Pprep lam C).n) ℂ) (clear : Clear R)
+    (fresh : TargetOriginalFreshPacket lam C × Fin (3*7^V lam C) ↪ Fin (Pprep lam C).n)
+    (retired : Roots R → QState (Pprep lam C).n) (blank : QState (Pprep lam C).n)
+    (o : Qubits (compiledTargetCircuit lam C).outW.length) :
+    let out := originalForestActualReadOn k members family G clear fresh retired blank o
+    0 ≤ out.re ∧ out = (out.re : ℂ) := by
+  intro out
+  cases family with
+  | none => exact ⟨le_rfl,rfl⟩
+  | some A =>
+    let Tape := R.originalCCZForestSlots lam C k members → Pad (Positions (V lam C))
+    letI : Fintype Tape := Fintype.ofFinite _
+    let clock := start beforeCCZ lam C+k*Rounds
+    let remain := prior.rounds (commonInput lam C)-clock+(targetReadRounds lam C).length
+    let input (t : Tape) := G *ᵥ R.originalCCZForestPureKet (A.family.witness t).layout A.family.originalJobs k members
+        (protocolFourGateSlots lam C) (protocolFourReportSlots lam C) slots clear (occupiedPadValue t) orders fresh retired blank
+    let reads (t : Tape) := nativeAcceptedOutputLinear P (A.family.witness t).next (protocolOriginalForestTargetOutput (A.family.witness t))
+      clock remain (A.family.witness t).prior (amplitudeDensity (input t))
+    let row (t : Tape) := reads t o
+    have hRow (t : Tape) : 0 ≤ (row t).re ∧ row t = ((row t).re : ℂ) :=
+      (nativeAcceptedOutputLinear_positive P (A.family.witness t).next (protocolOriginalForestTargetOutput (A.family.witness t))
+        clock remain (A.family.witness t).prior (amplitudeDensity (input t)) (Matrix.posSemidef_vecMulVec_self_star _)).1 o
+    have hOut : out = (Fintype.card Tape : ℂ)⁻¹ * ∑ t, row t := by
+      change ((Fintype.card Tape : ℂ)⁻¹ • ∑ t : Tape, reads t) o = _
+      simp only [Pi.smul_apply,Finset.sum_apply,smul_eq_mul,row]
+    have hSum : (∑ t : Tape, row t) = ((∑ t : Tape, (row t).re : ℝ) : ℂ) := by
+      rw [Complex.ofReal_sum]
+      exact Finset.sum_congr rfl fun t _ => (hRow t).2
+    rw [hOut,hSum,← Complex.ofReal_natCast,← Complex.ofReal_inv,← Complex.ofReal_mul,Complex.ofReal_re]
+    exact ⟨mul_nonneg (by positivity) (Finset.sum_nonneg fun t _ => (hRow t).1),rfl⟩
 
 /-- The exact fixed-tape telescope with a different genuine original
 post-decoration family at each startup hidden sample. Each later
