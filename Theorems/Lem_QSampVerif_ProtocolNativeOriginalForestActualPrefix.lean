@@ -18,6 +18,8 @@ open scoped Classical Matrix
 
 noncomputable section
 
+universe u
+
 attribute [local irreducible] protocolScale protocolPreparationJobs compiledTargetCircuit
 
 private abbrev V (lam : ℕ) (C : TargetCircuit) := TargetOriginalCodeLevel lam C
@@ -141,6 +143,27 @@ def OriginalForestActualFamily.next? :
     some (OriginalForestActualFamily.admitted_next spec member j node A a m h).choose
   else none
 
+private def originalForestActualAdvanceBase
+    (state : R.OriginalCCZForestVisibleState P) (k : ℕ) (address : Roots R × CCZTreeNode (D lam C))
+    (hr : rank R address.1 address.2 = k)
+    (prev : Option (Actual (Vfy := Vfy) (prior := prior) (bank := bank) (retained := retained) (offset := offset)
+      (split := split) (tracks := tracks) (R := R) (beforeCCZ := beforeCCZ) (place := place) (orders := orders) (slots := slots)
+      state.member k))
+    (a : OriginalCCZVisibleCell (V lam C) P (start beforeCCZ lam C) k) :
+    Option (Actual (Vfy := Vfy) (prior := prior) (bank := bank) (retained := retained) (offset := offset)
+      (split := split) (tracks := tracks) (R := R) (beforeCCZ := beforeCCZ) (place := place) (orders := orders) (slots := slots)
+      (currentMember R state.member address.1 address.2 a.2.1) (rank R address.1 address.2+1)) := by
+  let AType (m : Roots R → CCZPublicMembers (D lam C)) (n : ℕ) :=
+    Option (Actual (Vfy := Vfy) (prior := prior) (bank := bank) (retained := retained) (offset := offset)
+      (split := split) (tracks := tracks) (R := R) (beforeCCZ := beforeCCZ) (place := place) (orders := orders) (slots := slots) m n)
+  let old : AType state.member (rank R address.1 address.2) :=
+    prev.map (cast (congrArg (fun n => Actual (Vfy := Vfy) (prior := prior) (bank := bank) (retained := retained) (offset := offset)
+      (split := split) (tracks := tracks) (R := R) (beforeCCZ := beforeCCZ) (place := place) (orders := orders) (slots := slots)
+      state.member n) hr.symm))
+  let raw : Path P (start beforeCCZ lam C + rank R address.1 address.2*Rounds) Rounds := hr.symm ▸ a.1
+  let next := old.bind fun B => OriginalForestActualFamily.next? spec state.member address.1 address.2 B raw a.2.1
+  exact next
+
 /-- Move an actual pad family through the selected original node,
 preserving its genuine successor or recording rejection. -/
 def originalForestActualAdvance
@@ -157,16 +180,47 @@ def originalForestActualAdvance
   intro visibleNext
   let address := R.literalForestNodeEquiv.symm ⟨k,hk⟩
   have hr : rank R address.1 address.2 = k := congrArg Fin.val (R.literalForestNodeEquiv.apply_symm_apply ⟨k,hk⟩)
-  let AType (m : Roots R → CCZPublicMembers (D lam C)) (n : ℕ) :=
-    Option (Actual (Vfy := Vfy) (prior := prior) (bank := bank) (retained := retained) (offset := offset)
-      (split := split) (tracks := tracks) (R := R) (beforeCCZ := beforeCCZ) (place := place) (orders := orders) (slots := slots) m n)
-  let old : AType state.member (rank R address.1 address.2) := cast (congrArg (AType state.member) hr.symm) prev
-  let raw : Path P (start beforeCCZ lam C + rank R address.1 address.2*Rounds) Rounds := hr.symm ▸ a.1
-  let next := old.bind fun B => OriginalForestActualFamily.next? spec state.member address.1 address.2 B raw a.2.1
+  let next := originalForestActualAdvanceBase spec state k address hr prev a
   have hMember : visibleNext.member = currentMember R state.member address.1 address.2 a.2.1 :=
     NativeCCZRun.originalCCZForestVisibleStep_member split tracks (start beforeCCZ lam C) (protocolFourGateSlots lam C)
       (protocolFourReportSlots lam C) (Vfy.msgBound (commonInput lam C)) leaf k hk state a
-  exact cast (congrArg₂ (fun m n => AType m (n+1)) hMember.symm hr) next
+  exact next.map (cast (congrArg₂ (fun m n => Actual (Vfy := Vfy) (prior := prior) (bank := bank) (retained := retained)
+    (offset := offset) (split := split) (tracks := tracks) (R := R) (beforeCCZ := beforeCCZ) (place := place)
+    (orders := orders) (slots := slots) m (n+1)) hMember.symm hr))
+
+/-- A rejected original prefix has no admitted successors. -/
+theorem originalForestActualAdvance_none
+    (state : R.OriginalCCZForestVisibleState P) (leaf : Leaf R) (k : ℕ) (hk : k < R.nodes)
+    (a : OriginalCCZVisibleCell (V lam C) P (start beforeCCZ lam C) k) :
+    originalForestActualAdvance (place := place) (orders := orders) (slots := slots) spec state leaf k hk none a = none := by
+  unfold originalForestActualAdvance
+  rfl
+
+private theorem option_map_cast_heq {A B : Type u} (h : A = B) (a : Option A) :
+    HEq (a.map (cast h)) a := by
+  cases h
+  cases a <;> rfl
+
+/-- The indexed successor used in the forest recursion is the same
+actual next family supplied by the named node's positive reader. -/
+theorem originalForestActualAdvance_at
+    (state : R.OriginalCCZForestVisibleState P) (leaf : Leaf R) (j : Roots R) (node : CCZTreeNode (D lam C))
+    (A : Actual (Vfy := Vfy) (prior := prior) (bank := bank) (retained := retained) (offset := offset)
+      (split := split) (tracks := tracks) (R := R) (beforeCCZ := beforeCCZ) (place := place) (orders := orders) (slots := slots)
+      state.member (rank R j node))
+    (a : OriginalCCZVisibleCell (V lam C) P (start beforeCCZ lam C) (rank R j node)) :
+    HEq (originalForestActualAdvance spec state leaf (rank R j node) (R.literalForestNodeEquiv (j,node)).isLt (some A) a)
+      (OriginalForestActualFamily.next? spec state.member j node A a.1 a.2.1) := by
+  unfold originalForestActualAdvance
+  dsimp only
+  refine (option_map_cast_heq _ _).trans ?_
+  have hBase (address : Roots R × CCZTreeNode (D lam C))
+      (hr : rank R address.1 address.2 = rank R j node) (h : address = (j,node)) :
+      HEq (originalForestActualAdvanceBase spec state (rank R j node) address hr (some A) a)
+        (OriginalForestActualFamily.next? spec state.member j node A a.1 a.2.1) := by
+    subst address
+    rfl
+  exact hBase _ _ (R.literalForestNodeEquiv.symm_apply_apply (j,node))
 
 /-- A complete original visible prefix carries a genuine occupied-pad
 family exactly along the branch that continues to be admitted. -/
@@ -185,9 +239,51 @@ def originalForestActualPrefix
     by_cases hk : k < R.nodes
     · let state := R.originalCCZForestVisibleState split tracks (start beforeCCZ lam C) (protocolFourGateSlots lam C)
         (protocolFourReportSlots lam C) (Vfy.msgBound (commonInput lam C)) leaf splitState k p
-      simpa only [NativeCCZRun.originalCCZForestVisibleState,dif_pos hk] using
-        originalForestActualAdvance spec state leaf k hk (originalForestActualPrefix splitState leaf initial k p) a
+      let step := R.originalCCZForestVisibleStep split tracks (start beforeCCZ lam C) (protocolFourGateSlots lam C)
+        (protocolFourReportSlots lam C) (Vfy.msgBound (commonInput lam C)) leaf k hk state a
+      have hMember : (R.originalCCZForestVisibleState split tracks (start beforeCCZ lam C) (protocolFourGateSlots lam C)
+          (protocolFourReportSlots lam C) (Vfy.msgBound (commonInput lam C)) leaf splitState (k+1) (p,a)).member = step.member := by
+        simp only [NativeCCZRun.originalCCZForestVisibleState,dif_pos hk,step,state]
+      let next := originalForestActualAdvance spec state leaf k hk (originalForestActualPrefix splitState leaf initial k p) a
+      exact next.map (cast (congrArg (fun m => Actual (Vfy := Vfy) (prior := prior) (bank := bank) (retained := retained)
+        (offset := offset) (split := split) (tracks := tracks) (R := R) (beforeCCZ := beforeCCZ) (place := place)
+        (orders := orders) (slots := slots) m (k+1)) hMember.symm))
     · exact none
+
+theorem originalForestActualPrefix_none_succ
+    (splitState : R.OriginalCCZForestVisibleState P) (leaf : Leaf R)
+    (initial : Option (Actual (Vfy := Vfy) (prior := prior) (bank := bank) (retained := retained) (offset := offset)
+      (split := split) (tracks := tracks) (R := R) (beforeCCZ := beforeCCZ) (place := place) (orders := orders) (slots := slots)
+      splitState.member 0))
+    (k : ℕ) (p : Visible (beforeCCZ := beforeCCZ) (lam := lam) (C := C) P k)
+    (a : OriginalCCZVisibleCell (V lam C) P (start beforeCCZ lam C) k)
+    (h : originalForestActualPrefix spec splitState leaf initial k p = none) :
+    originalForestActualPrefix spec splitState leaf initial (k+1) (p,a) = none := by
+  by_cases hk : k < R.nodes
+  · simp only [originalForestActualPrefix,dif_pos hk,h,originalForestActualAdvance_none,Option.map_none]
+  · simp only [originalForestActualPrefix,dif_neg hk]
+
+theorem originalForestActualPrefix_succ_at
+    (splitState : R.OriginalCCZForestVisibleState P) (leaf : Leaf R)
+    (initial : Option (Actual (Vfy := Vfy) (prior := prior) (bank := bank) (retained := retained) (offset := offset)
+      (split := split) (tracks := tracks) (R := R) (beforeCCZ := beforeCCZ) (place := place) (orders := orders) (slots := slots)
+      splitState.member 0))
+    (j : Roots R) (node : CCZTreeNode (D lam C))
+    (p : Visible (beforeCCZ := beforeCCZ) (lam := lam) (C := C) P (rank R j node))
+    (a : OriginalCCZVisibleCell (V lam C) P (start beforeCCZ lam C) (rank R j node)) :
+    let k := rank R j node
+    let state := R.originalCCZForestVisibleState split tracks (start beforeCCZ lam C) (protocolFourGateSlots lam C)
+      (protocolFourReportSlots lam C) (Vfy.msgBound (commonInput lam C)) leaf splitState k p
+    ∀ A : Actual (Vfy := Vfy) (prior := prior) (bank := bank) (retained := retained) (offset := offset)
+      (split := split) (tracks := tracks) (R := R) (beforeCCZ := beforeCCZ) (place := place) (orders := orders) (slots := slots)
+      state.member k,
+    originalForestActualPrefix spec splitState leaf initial k p = some A →
+    HEq (originalForestActualPrefix spec splitState leaf initial (k+1) (p,a))
+      (OriginalForestActualFamily.next? spec state.member j node A a.1 a.2.1) := by
+  intro k state A h
+  have hk : k < R.nodes := (R.literalForestNodeEquiv (j,node)).isLt
+  simp only [originalForestActualPrefix,dif_pos hk,h]
+  exact (option_map_cast_heq _ _).trans (originalForestActualAdvance_at spec state leaf j node A a)
 
 /-- Evaluate the actual original suffix from a physically carried
 operator, retired word, and normalized clear forest on the exact
@@ -218,6 +314,20 @@ def originalForestActualReadOn
         g r slots clear (occupiedPadValue t) orders fresh retired blank
       nativeAcceptedOutputLinear P W.next (protocolOriginalForestTargetOutput W) clock remain W.prior (amplitudeDensity input)
 
+theorem originalForestActualReadOn_congr
+    (k : ℕ) (m m' : Roots R → CCZPublicMembers (D lam C)) (hm : m = m')
+    (A : Option (Actual (Vfy := Vfy) (prior := prior) (bank := bank) (retained := retained) (offset := offset)
+      (split := split) (tracks := tracks) (R := R) (beforeCCZ := beforeCCZ) (place := place) (orders := orders) (slots := slots) m k))
+    (A' : Option (Actual (Vfy := Vfy) (prior := prior) (bank := bank) (retained := retained) (offset := offset)
+      (split := split) (tracks := tracks) (R := R) (beforeCCZ := beforeCCZ) (place := place) (orders := orders) (slots := slots) m' k))
+    (hA : HEq A A') (G : Matrix (Qubits P.n) (Qubits (Pprep lam C).n) ℂ) (clear : Clear R)
+    (fresh : TargetOriginalFreshPacket lam C × Fin (3*7^V lam C) ↪ Fin (Pprep lam C).n)
+    (retired : Roots R → QState (Pprep lam C).n) (blank : QState (Pprep lam C).n) :
+    originalForestActualReadOn k m A G clear fresh retired blank =
+      originalForestActualReadOn k m' A' G clear fresh retired blank := by
+  subst m'
+  rw [eq_of_heq hA]
+
 /-- The native accepted suffix at an actual visible and strict clear
 prefix, evaluated on its original independent surviving pad table. -/
 def originalForestActualRead
@@ -239,6 +349,55 @@ def originalForestActualRead
   let clear := R.originalCCZForestHiddenClear split tracks st g r cap leaf splitState R.π H base fallback k p h
   originalForestActualReadOn k state.member (originalForestActualPrefix spec splitState leaf initial k p)
     state.operator clear fresh state.retired blank
+
+/-- The accepted suffix carried by a strict successor is the same
+local read on the named node's actual next family and visible operator. -/
+theorem originalForestActualRead_succ_at
+    (leaf : Leaf R) (splitState : R.OriginalCCZForestVisibleState P)
+    (initial : Option (Actual (Vfy := Vfy) (prior := prior) (bank := bank) (retained := retained) (offset := offset)
+      (split := split) (tracks := tracks) (R := R) (beforeCCZ := beforeCCZ) (place := place) (orders := orders) (slots := slots)
+      splitState.member 0))
+    (fresh : TargetOriginalFreshPacket lam C × Fin (3*7^V lam C) ↪ Fin (Pprep lam C).n)
+    (blank : QState (Pprep lam C).n) (H : Type) (base : H → Clear R) (fallback : RegisterBasis (V lam C) 3 → ℂ)
+    (j : Roots R) (node : CCZTreeNode (D lam C))
+    (p : Visible (beforeCCZ := beforeCCZ) (lam := lam) (C := C) P (rank R j node))
+    (a : OriginalCCZVisibleCell (V lam C) P (start beforeCCZ lam C) (rank R j node))
+    (h : NativeCCZRun.OriginalCCZForestHiddenPrefix split tracks (start beforeCCZ lam C) (protocolFourGateSlots lam C)
+      (protocolFourReportSlots lam C) (Vfy.msgBound (commonInput lam C)) leaf splitState R.π H (rank R j node+1) (p,a)) :
+    let k := rank R j node
+    let st := start beforeCCZ lam C
+    let g := protocolFourGateSlots lam C
+    let r := protocolFourReportSlots lam C
+    let cap := Vfy.msgBound (commonInput lam C)
+    let state := R.originalCCZForestVisibleState split tracks st g r cap leaf splitState k p
+    let next := NativeCCZRun.originalCCZForestVisibleAt split tracks st g r cap leaf k (j,node) state a
+    let clear := R.originalCCZForestHiddenClear split tracks st g r cap leaf splitState R.π H base fallback (k+1) (p,a) h
+    ∀ A : Actual (Vfy := Vfy) (prior := prior) (bank := bank) (retained := retained) (offset := offset)
+      (split := split) (tracks := tracks) (R := R) (beforeCCZ := beforeCCZ) (place := place) (orders := orders) (slots := slots) state.member k,
+    originalForestActualPrefix spec splitState leaf initial k p = some A →
+    originalForestActualRead spec leaf splitState initial fresh blank H base fallback (k+1) (p,a) h =
+      originalForestActualReadOn (k+1) (currentMember R state.member j node a.2.1)
+        (OriginalForestActualFamily.next? spec state.member j node A a.1 a.2.1) next.operator clear fresh next.retired blank := by
+  intro k st g r cap state next clear A hA
+  let stateNext := R.originalCCZForestVisibleState split tracks st g r cap leaf splitState (k+1) (p,a)
+  have hk : k < R.nodes := (R.literalForestNodeEquiv (j,node)).isLt
+  have hv : stateNext = next := by
+    unfold stateNext NativeCCZRun.originalCCZForestVisibleState
+    rw [dif_pos hk]
+    exact congrArg (fun address => NativeCCZRun.originalCCZForestVisibleAt split tracks st g r cap leaf k address state a)
+      (R.literalForestNodeEquiv.symm_apply_apply (j,node))
+  have hm : stateNext.member = currentMember R state.member j node a.2.1 := by
+    rw [hv]
+    obtain ⟨raw,pick,q,s,d,i,l,b⟩ := a
+    rfl
+  change originalForestActualReadOn (k+1) stateNext.member (originalForestActualPrefix spec splitState leaf initial (k+1) (p,a))
+    stateNext.operator clear fresh stateNext.retired blank = _
+  refine (originalForestActualReadOn_congr (k+1) _ _ hm _ _
+    (originalForestActualPrefix_succ_at spec splitState leaf initial j node p a A hA) stateNext.operator clear fresh stateNext.retired blank).trans ?_
+  exact congrArg₂ (fun G retired => originalForestActualReadOn (k+1) (currentMember R state.member j node a.2.1)
+    (OriginalForestActualFamily.next? spec state.member j node A a.1 a.2.1) G clear fresh retired blank)
+    (congrArg NativeCCZRun.OriginalCCZForestVisibleState.operator hv)
+    (congrArg NativeCCZRun.OriginalCCZForestVisibleState.retired hv)
 
 /-- The actual low Pauli cell is the exact weighted read on the next
 original family, with zero read when the original raw path rejects. -/
@@ -313,6 +472,7 @@ theorem OriginalForestActualFamily.lowRead {before after : List PreparationTreeK
     rw [hn]
     simp only [originalForestActualReadOn,originalNodePauliReadout,hz,LinearMap.zero_apply,ite_self,
       Finset.sum_const_zero,smul_zero]
+
 
 
 end
