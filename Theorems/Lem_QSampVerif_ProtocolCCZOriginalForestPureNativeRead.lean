@@ -58,10 +58,11 @@ def pureNodeOutside (L : Boundary (V := V) (x := x) (start := start) (gates := g
 /-- The actual original accepted suffix of a pure forest expands over
 literal raw transcripts and disclosed member choices, with independent
 surviving pad tables and the genuine selected original node kernels. -/
-theorem nativeReadout_average_pureNode {O : Type*} [DecidableEq O]
+theorem nativeReadout_average_pureNode {before after : List PreparationTreeKind} {O : Type*} [DecidableEq O]
     (L : Boundary (V := V) (x := x) (start := start) (gates := gates) (reports := reports)
       (split := split) (tracks := tracks) (lam := lam) (C := C) R member (rank R j node))
-    (geom : L.HasGeometry) (P : Prover) (remain : ℕ)
+    (geom : L.HasGeometry) (Q : CCZGlobalPreparationLayout v depth ambient before after)
+    (hChart : Q.place = (R.rootAt j).layout.place) (P : Prover) (remain : ℕ)
     (output : Pads (lam := lam) (C := C) R member (rank R j node) → Transcript → Option O)
     (hSlots : ∀ k : PreparationTreeKind,6*k.resourceRows v ≤ gates ∧ 3*k.resourceRows v ≤ reports)
     (hUse : ∀ k, (cczUseReadWord k).length*(3*7^v) ≤ reports)
@@ -94,7 +95,6 @@ theorem nativeReadout_average_pureNode {O : Type*} [DecidableEq O]
     let cipher (p : S) := G *ᵥ R.originalCCZForestPureKet (L.witness p).layout L.originalJobs k
       member gates reports hSlots clear (occupiedPadValue p) order fresh retired blank
     let child (a : Fin 14 → RegisterBasis v 3) := ∏ i, clear j (node.childSource i) (a i)
-    let Q := (R.rootAt j).layout
     letI : Fintype S := Fintype.ofFinite _
     letI (m : Pick) : Fintype (T m) := Fintype.ofFinite _
     (∀ p (a : Path P clock Rounds),
@@ -120,7 +120,7 @@ theorem nativeReadout_average_pureNode {O : Type*} [DecidableEq O]
             (W m a).publicFields b G (D m q).1 child
             (pureNodeOutside R (chosen m) j node (A m) (z m) hSlots clear order fresh retired blank (D m q).2))
         else 0 := by
-  intro k clock S chosen S' T E D A z W cipher child Q
+  intro k clock S chosen S' T E D A z W cipher child
   letI : Fintype S := Fintype.ofFinite _
   letI (m : Pick) : Fintype (T m) := Fintype.ofFinite _
   intro hReject hRead
@@ -147,7 +147,7 @@ theorem nativeReadout_average_pureNode {O : Type*} [DecidableEq O]
         (currentMember_past R member j node m) (e.symm q) = q := e.apply_symm_apply q
     simpa only [he] using pureKet_member R member (chosen m) (currentMember_past R member j node m)
       (L.witness (e.symm q)).layout L.originalJobs gates reports hSlots clear (e.symm q) order fresh retired blank
-  have hMean' := selectedNode_average_of_pureKet R (chosen m) j node Q rfl (A m) hGeom a (z m) hSlots hUse hSyn hBell
+  have hMean' := selectedNode_average_of_pureKet R (chosen m) j node Q hChart (A m) hGeom a (z m) hSlots hUse hSyn hBell
     (fun q => by rw [hW q]; exact hCode _) (fun q => by rw [hW q]; exact hTape _)
     (fun q => by rw [hW q,hW (z m)]; exact hOrder _ _) clear order fresh retired blank hFresh hRet' hBlank G (read a m)
   refine Eq.trans ?_ hMean'

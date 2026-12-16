@@ -44,7 +44,10 @@ theorem protocolNativeOriginalForest_pauliAverage
     (R : NativeCCZRun (V lam C) (D lam C) (Pprep lam C).n) (member : Roots R → CCZPublicMembers (D lam C))
     (j : Roots R) (node : CCZTreeNode (D lam C))
     (place : PreparedRosterAddress (V lam C) (D lam C) (protocolPreparationJobs lam C) ↪ Fin (Pprep lam C).n)
-    (orders : TargetCCZIndex lam C → Fin 3 → Bool) (slots : Slots lam C) :
+    (orders : TargetCCZIndex lam C → Fin 3 → Bool) (slots : Slots lam C)
+    {before after : List PreparationTreeKind}
+    (Q : CCZGlobalPreparationLayout (V lam C) (D lam C) (Pprep lam C).n before after)
+    (hChart : Q.place = (R.rootAt j).layout.place) :
     let x := commonInput lam C
     let v := V lam C
     let d := D lam C
@@ -64,7 +67,6 @@ theorem protocolNativeOriginalForest_pauliAverage
     let z (m : Pick) : R.originalCCZForestSlots lam C k (chosen m) → Pad (Positions v) := fun _ => ⟨0,0⟩
     let W (m : Pick) (a : Path P clock Rounds) := onNode R (chosen m) j node (A m) (z m) a
     let E (m : Pick) := R.originalCCZForestNextPadEquiv (lam := lam) (C := C) (chosen m) j node
-    let Q := (R.rootAt j).layout
     L.HasGeometry →
     (∀ p : S, ProtocolOriginalForestTargetData prior bank retained offset place orders slots (L.witness p) (L.fresh p)) →
     (∀ n, (cczUseReadWord n).length*(3*7^v) ≤ r) → 36*(3*7^v) ≤ r → 2*(3*7^v) ≤ r →
@@ -101,9 +103,9 @@ theorem protocolNativeOriginalForest_pauliAverage
                 (pureNodeOutside R (chosen m) j node (A m) (z m) slots clear orders fresh retired blank (E m p).2)
                 ((cells a m).read p) (W m a).selected
         else 0 := by
-  intro x v d ambient start g r k clock next remain S chosen T L A z W E Q hGeom hData hUse hSyn hBell hTape hOrder
+  intro x v d ambient start g r k clock next remain S chosen T L A z W E hGeom hData hUse hSyn hBell hTape hOrder
     cells clear fresh retired blank hFresh hRet hBlank G cipher child inst₀ inst₁
-  refine (protocolNativeOriginalForest_nodeAverage P hPrior R member j node place orders slots L hGeom hData
+  refine (protocolNativeOriginalForest_nodeAverage P hPrior R member j node place orders slots Q hChart L hGeom hData
     hUse hSyn hBell hTape hOrder cells clear fresh retired blank hFresh hRet hBlank G).trans ?_
   apply Finset.sum_congr rfl
   intro a _
