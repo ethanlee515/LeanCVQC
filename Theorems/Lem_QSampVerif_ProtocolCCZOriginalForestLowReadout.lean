@@ -1,6 +1,7 @@
 import Theorems.Lem_QSampVerif_ProtocolCCZOriginalForestReadSurvivor
 import Theorems.Lem_QSampVerif_ProtocolCCZOriginalForestPureNativeRead
 import Theorems.Lem_QSampVerif_CCZNativeOriginalNodeTransition
+import Theorems.Lem_QSampVerif_CCZNativeOriginalNodePauliReadout
 
 set_option autoImplicit false
 set_option maxHeartbeats 2300000
@@ -26,10 +27,6 @@ private abbrev Labels := (Fin 14 → UseDecodedRecord) × (Fin 11 → BellLabel)
 private abbrev Root {v depth ambient : ℕ} (R : NativeCCZRun v depth ambient) := Fin (cczRootJobIndices R.jobs).length
 private abbrev Fresh (v lam ambient : ℕ) (C : TargetCircuit) :=
   TargetOriginalFreshPacket lam C × Fin (3*7^v) ↪ Fin ambient
-private abbrev Outcomes (v : ℕ) (split : Fin 8 ≃ Fin 4 ⊕ Fin 4) (tr : Fin 4 ≃ Bool × Fin 2)
-    (π : Equiv.Perm (Positions v)) (raw : Fin 14 → UseRawRecord v) (b : Fin 14 → UseDecodedRecord) :=
-  FutureUseOutcomes (nativeUseLayerGroupWidth v) (nativeUseLayerOriginalRawAt v split tr π raw b)
-    (nativeUseLayerOriginalAcceptAt v split tr π raw b) 0 (14*10)
 
 variable {v depth ambient lam : ℕ} {C : TargetCircuit} {P : Prover} {V : ClassicalVerifier} {x : Str}
 variable {start gates reports : ℕ} {split : Fin 8 ≃ Fin 4 ⊕ Fin 4} {tracks : Fin 4 ≃ Bool × Fin 2}
@@ -68,7 +65,6 @@ theorem originalSelectedLowCell_read_next {before after : List PreparationTreeKi
     let k := rank R j node
     let cap := V.msgBound x
     let raw := nativeCCZOriginalLayerRaw v cap (originalNodeFieldSuffix F 1)
-    let BF := originalNodeFieldSuffix F 143
     let cc (a : Fin 14) := clear j (node.childSource a)
     let ψ (x : Fin 14 → RegisterBasis v 3) := ∏ a, cc a (x a)
     let D := R.originalCCZForestNextPadEquiv (lam := lam) (C := C) member j node
@@ -78,8 +74,6 @@ theorem originalSelectedLowCell_read_next {before after : List PreparationTreeKi
     let M := Q.originalCCZNodeRetainedOperator node (member j) split tracks cap F q s d G bad
     let K (i : Inactive v) (l : SyndromeRetiredBank v) (a : Alt v) :=
       Q.originalNodeFrontierAmbientOperator node (member j) split tracks records tailReport M i l a
-    let N := Q.originalNodeCompressedCiphertextOperator node (member j) split tracks cap F q s d
-      (Q.originalNodeEncoderOuter node (member j) split tracks F G)
     let W := originalCCZNodeRefinementWeight split tracks R.π cap F raw q s d cc keep (bad := bad)
     let parent := originalCCZNodeRefinementParent split tracks R.π cap F raw q s d cc fallback (bad := bad)
     let clear' (h : OriginalCCZNodeRefinement split tracks R.π cap F raw bad) :=
@@ -91,15 +85,12 @@ theorem originalSelectedLowCell_read_next {before after : List PreparationTreeKi
     (∀ p : Pads R member lam C (k+1),
       SupportedAwayFrom (Set.range (Q.fullBankPlace node (member j))) (out (D p).2)) →
     inv • (∑ p : Pads R member lam C (k+1),
-      ∑ w ∈ nativeOriginalSyndromeAccept v R.π, ∑ b : Fin 14 → UseDecodedRecord, ∑ y : Outcomes v split tracks R.π raw b,
-        ∑ decoded : Fin 11 → BellLabel, if keep (b,decoded) then
-          read p (Q.originalNodeOutsideBellSlice node (member j) split tracks R.π cap BF raw b q y (w+s.1)
-            decoded d records tailReport N (D p).1 ψ (out (D p).2)) else 0) =
+      Q.originalNodePauliReadout node (member j) split tracks R.π cap F q s d G (D p).1 ψ (out (D p).2) (read p) keep) =
       ∑ h : OriginalCCZNodeRefinement split tracks R.π cap F raw bad, (↑(W h) : ℂ) • ∑ i, ∑ l, ∑ a,
         inv • ∑ p : Pads R member lam C (k+1), read p (amplitudeDensity (K i l a *ᵥ
           R.originalCCZForestPureKet (T.witness p).layout T.originalJobs (k+1) member gates reports hSlots
             (clear' h) (occupiedPadValue p) order fresh (retired' i l) blank)) := by
-  intro k cap raw BF cc ψ D out records tailReport M K N W parent clear' retired'
+  intro k cap raw cc ψ D out records tailReport M K W parent clear' retired'
   letI : Fintype (Pads R member lam C (k+1)) := Fintype.ofFinite _
   intro inv hOut
   have hNext := originalOutsideParentRows_read_next R member j node Q hChart L geom T rawPath replay hSlots hCode hOrder
@@ -112,7 +103,7 @@ theorem originalSelectedLowCell_read_next {before after : List PreparationTreeKi
     (D p).1 G hLow opened nodeOrder fallback hFallback (out (D p).2) (hOut p) keep
   have hCell := congrArg (read p) hLowCells
   refine Eq.trans ?_ hCell
-  simp only [map_sum,apply_ite,map_zero,BF,raw,records,tailReport,N,ψ]
+  simp only [originalNodePauliReadout,map_sum,apply_ite,map_zero,ψ]
 
 end
 
