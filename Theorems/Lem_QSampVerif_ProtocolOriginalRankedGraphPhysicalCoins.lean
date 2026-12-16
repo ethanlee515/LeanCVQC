@@ -17,7 +17,7 @@ private abbrev V (lam : ℕ) (C : TargetCircuit) := TargetOriginalCodeLevel lam 
 
 /-- The released code coordinate is the original physical trap-code
 permutation used by the native CCZ and target readers. -/
-def OriginalRankedGraphPhysicalHidden (lam : ℕ) (C : TargetCircuit) :=
+abbrev OriginalRankedGraphPhysicalHidden (lam : ℕ) (C : TargetCircuit) :=
   Equiv.Perm (Positions (V lam C)) × (OriginalForestOrderControl lam C → Bool) × ((TargetCCZIndex lam C × Fin 3) → Bool)
 
 /-- The full preparation lattice can be averaged on the original
