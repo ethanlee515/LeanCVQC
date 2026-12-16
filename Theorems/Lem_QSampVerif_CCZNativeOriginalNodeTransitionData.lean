@@ -55,7 +55,9 @@ variable (node : CCZTreeNode depth) (member : CCZPublicMembers depth)
 
 /-- The ciphertext operator for a low public history keeps the exact
 logical reconstruction when the node has at most one bad child. -/
-noncomputable def originalCCZNodeRetainedOperator {n : ℕ} (split : Fin 8 ≃ Fin 4 ⊕ Fin 4)
+noncomputable def originalCCZNodeRetainedOperator {n : ℕ}
+    [Fintype (P.OriginalNodeLoadedReference node member)] [DecidableEq (P.OriginalNodeLoadedReference node member)]
+    (split : Fin 8 ≃ Fin 4 ⊕ Fin 4)
     (tr : Fin 4 ≃ Bool × Fin 2) (cap : ℕ) (F : NativePacketPathFields n)
     (q : Mask v) (s : Syn v × Syn v) (d : OriginalDecoderPauliTape v) (G : Matrix (Qubits n) (Qubits ambient) ℂ)
     (bad : Option (Fin 14)) : Matrix (Qubits n) (P.OriginalDecoderRetainedBasis node member) ℂ :=
