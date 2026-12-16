@@ -58,6 +58,33 @@ theorem originalGraphFourStartPadWord_average {ambient lam : ℕ} {C : TargetCir
   intro S P W
   exact average_product_equiv (originalGraphFourStartPadEquiv R hJobs member) read
 
+/-- The original raw decoration record can be summed outside the
+uniform selected graph and Four root pads even when the physical
+realization used to start the CCZ fold is chosen for that record. -/
+theorem originalGraphFourStartPadWord_average_sum {ambient lam : ℕ} {C : TargetCircuit}
+    {Q Y : Type*} [Fintype Q] [AddCommMonoid Y] [Module ℂ Y]
+    (R : Q → NativeCCZRun (V lam C) (D lam C) ambient) (hJobs : ∀ q, (R q).jobs = Jobs lam C)
+    (member : ∀ q, Fin (cczRootJobIndices (R q).jobs).length → CCZPublicMembers (D lam C))
+    (read : Q → Graph lam C → TargetOriginalFourRootPads (V lam C) lam C → Y) :
+    let W := TargetOriginalFourRootPads (V lam C) lam C
+    let Pads (q : Q) := (R q).originalCCZForestSlots lam C 0 (member q) → Pad (Positions (V lam C))
+    (Fintype.card (Graph lam C) : ℂ)⁻¹ • ∑ c : Graph lam C, (Fintype.card W : ℂ)⁻¹ • ∑ root : W, ∑ q, read q c root =
+      ∑ q : Q, (Fintype.card (Pads q) : ℂ)⁻¹ • ∑ p : Pads q,
+        let w := originalGraphFourStartPadWord (R q) (hJobs q) (member q) p
+        read q w.1 w.2 := by
+  intro W Pads
+  let a := (Fintype.card (Graph lam C) : ℂ)⁻¹
+  let b := (Fintype.card W : ℂ)⁻¹
+  calc
+    _ = a • ∑ c : Graph lam C, ∑ q : Q, b • ∑ root : W, read q c root := by
+      refine congrArg (a • ·) (Finset.sum_congr rfl fun c _ => ?_)
+      rw [Finset.sum_comm,Finset.smul_sum]
+    _ = ∑ q : Q, a • ∑ c : Graph lam C, b • ∑ root : W, read q c root := by
+      simp only [Finset.smul_sum,smul_smul]
+      exact Finset.sum_comm
+    _ = _ := Finset.sum_congr rfl fun q _ =>
+      (originalGraphFourStartPadWord_average (R q) (hJobs q) (member q) (read q)).symm
+
 end
 
 end QSampVerif.TriorthogonalCCZ

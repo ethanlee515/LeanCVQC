@@ -59,6 +59,10 @@ private theorem originalRosterCCZGraphComplement_weight {v d : ℕ} {jobs : List
     @rosterWordProduct_weight L (CCZRows v d jobs) inferInstance inferInstance inferInstance width rows col
   exact @Eq.trans ℝ (bornWeight physical) (bornWeight tensor) mass (congrArg bornWeight (funext hTensor)) hMass
 
+/-- The unopened CCZ graph complement has the product of the original
+selected CCZ leaf weights. -/
+alias originalRosterCCZGraphComplement_mass := originalRosterCCZGraphComplement_weight
+
 /-- The Four clear weight and the unopened CCZ clear weight account
 for the full selected graph norm exactly, before any continuation or
 uniform terminal pad is applied. -/

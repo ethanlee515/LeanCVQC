@@ -80,6 +80,10 @@ private theorem graphTerminalSpectator_reference_average {I Q S O : Type*}
   simp only [hDyad] at hK
   exact hK
 
+/-- Averaging the original CCZ pads preserves an independent mixed
+register and the same spectator reference. -/
+alias originalCCZPad_spectatorReference_average := graphTerminalSpectator_reference_average
+
 /-- Averaging the retained original CCZ pads produces exactly the
 selected graph reference mass, while the Four live register stays
 maximally mixed and the same arbitrary spectator remains in place. -/
