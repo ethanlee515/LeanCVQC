@@ -229,6 +229,40 @@ theorem realPolarizedCopyVector_localTransport {J : Type*} [DecidableEq J]
   · simp only [L,R,copywisePolarizedVector,dif_neg hi,copyVector,WithLp.ofLp_toLp]
     exact hLeft
 
+/-- The same local polarized vector with its physical copy index. -/
+theorem realPolarizedPhysicalCopyVector_localTransport {J : Type*} [DecidableEq J]
+    (r : MBQCOriginalRankedGraphRecord P p S cap start)
+    (h : p.map MBQCCopyPlan.dimensions = q.map MBQCCopyPlan.dimensions) (copies : J ≃ Fin p.length)
+    (cols : ∀ i : Fin p.length, 0 < p[i].shape.columns) (cols' : ∀ j : Fin q.length, 0 < q[j].shape.columns)
+    (i : Fin p.length) (hPlan : p[i] = q[mbqcOriginalRosterGeometryCopies h i]) (hReal : p[i].shape.trapColor = none)
+    (left right : MBQCOriginalRosterCoherentSide P.n p S 0)
+    (left' right' : MBQCOriginalRosterCoherentSide P.n q S 0)
+    (hl : mbqcOriginalRosterGeometryCharacters h 0 left.charge = left'.charge)
+    (hr : mbqcOriginalRosterGeometryCharacters h 0 right.charge = right'.charge)
+    (l b : ℕ → Bool) (support : Finset J) (phase : support → Fin 4) :
+    let t := r.transport h
+    let copies' := copies.trans (mbqcOriginalRosterGeometryCopies h)
+    let j := mbqcOriginalRosterGeometryCopies h i
+    let u := copywisePolarizedVector support (fun k => r.copyVector cols l left (copies k))
+      (fun k => r.copyVector cols b right (copies k)) phase
+    let u' := copywisePolarizedVector support (fun k => t.copyVector cols' l left' (copies' k))
+      (fun k => t.copyVector cols' b right' (copies' k)) phase
+    let L := copies.piCongr (Z := fun k => EuclideanSpace ℂ (r.RecordedCopyBasis k)) (fun _ => Equiv.refl _) u
+    let R := copies'.piCongr (Z := fun k => EuclideanSpace ℂ (t.RecordedCopyBasis k)) (fun _ => Equiv.refl _) u'
+    ∀ z : r.RecordedCopyBasis i, (L i).ofLp z = (R j).ofLp (r.recordedCopyBasis_geometry h i z) := by
+  obtain ⟨k,rfl⟩ := copies.surjective i
+  intro t copies' j u u' L R z
+  have hL : L (copies k) = u k := copies.piCongr_apply_apply
+    (W := fun m => EuclideanSpace ℂ (r.RecordedCopyBasis (copies m)))
+    (Z := fun m => EuclideanSpace ℂ (r.RecordedCopyBasis m)) (fun _ => Equiv.refl _) u k
+  have hR : R (copies' k) = u' k := copies'.piCongr_apply_apply
+    (W := fun m => EuclideanSpace ℂ (t.RecordedCopyBasis (copies' m)))
+    (Z := fun m => EuclideanSpace ℂ (t.RecordedCopyBasis m)) (fun _ => Equiv.refl _) u' k
+  change (L (copies k)).ofLp z = (R (copies' k)).ofLp (r.recordedCopyBasis_geometry h (copies k) z)
+  rw [hL,hR]
+  exact r.realPolarizedCopyVector_localTransport h copies cols cols' k hPlan hReal
+    left right left' right' hl hr l b support phase z
+
 end
 
 end QSampVerif.MBQCOriginalRankedGraphRecord

@@ -142,6 +142,30 @@ theorem originalRankedGraphPositiveForestBound_of_fibers {A O S X B Y : Type*}
   · have hNonzero : (Fintype.card B : ℝ) ≠ 0 := by exact_mod_cast hB
     simp only [Finset.sum_const,Finset.card_univ,nsmul_eq_mul,← mul_assoc,inv_mul_cancel₀ hNonzero,one_mul,le_rfl]
 
+/-- The visible preparation replies draw from the same ciphertext
+budget after the joint hidden graph and forest estimate. -/
+theorem originalRankedGraphHiddenRows_centered {X D A V O : Type*}
+    [Fintype X] [Fintype D] [Fintype A] [Fintype V] [Fintype O]
+    (target : O → ℂ) (out : X → D → A → O → ℂ) (visible : V → X → D → A → O → ℂ)
+    (budget : V → ℝ) (err mass : ℝ) (hErr : 0 ≤ err)
+    (hOut : ∀ x d a, out x d a = ∑ v, visible v x d a)
+    (hBudget : ∑ v, budget v ≤ mass)
+    (hVisible : ∀ v, acceptedL1
+      (centerAccepted target ((Fintype.card X : ℂ)⁻¹ • ∑ x, ∑ d, ∑ a, visible v x d a)) ≤ 2*err*budget v) :
+    acceptedL1 (centerAccepted target ((Fintype.card X : ℂ)⁻¹ • ∑ x, ∑ d, ∑ a, out x d a)) ≤ 2*err*mass := by
+  let row (v : V) := (Fintype.card X : ℂ)⁻¹ • ∑ x, ∑ d, ∑ a, visible v x d a
+  have hSum : ((Fintype.card X : ℂ)⁻¹ • ∑ x, ∑ d, ∑ a, out x d a) = ∑ v, row v := by
+    simp only [hOut,row,Finset.smul_sum]
+    simp_rw [Finset.sum_comm (s := (Finset.univ : Finset V))]
+  have hTriangle : acceptedL1 (centerAccepted target (∑ v, row v)) ≤
+      ∑ v, acceptedL1 (centerAccepted target (row v)) := by
+    simp only [acceptedL1,map_sum,Finset.sum_apply]
+    exact (Finset.sum_le_sum fun o _ => norm_sum_le _ _).trans_eq Finset.sum_comm
+  rw [hSum]
+  refine hTriangle.trans ((Finset.sum_le_sum fun v _ => hVisible v).trans ?_)
+  rw [← Finset.mul_sum]
+  exact mul_le_mul_of_nonneg_left hBudget (by positivity)
+
 end
 
 end QSampVerif.HNTest.NativeMeasurement

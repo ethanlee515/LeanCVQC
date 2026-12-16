@@ -87,6 +87,27 @@ theorem originalRankedGraphCodeOrderFiber_pristineReveal (lam : ℕ) (C : Target
       (List.length_ofFn : (plans y).length = k.copies d).symm
   exact (hRow x).trans ((Prod.ext hReal (by simp only [mbqcRealPositions,hReal,hLen])).trans (hRow y).symm)
 
+/-- The original reveal message is identical throughout the hidden
+code and order fiber of its actual public roster selection. -/
+theorem originalRankedGraphCodeOrderFiber_pristineDisclosure (lam : ℕ) (C : TargetCircuit) (boundary : ℕ)
+    (x y : OriginalRankedGraphCoins lam C)
+    (hBackground : (originalRankedGraphCodeOrderFiber lam C x).1 = (originalRankedGraphCodeOrderFiber lam C y).1) :
+    protocolPreparationReveal lam C boundary (protocolNativePristineRankedRosterTape lam C boundary x) =
+      protocolPreparationReveal lam C boundary (protocolNativePristineRankedRosterTape lam C boundary y) := by
+  let tape (r : OriginalRankedGraphCoins lam C) := protocolNativePristineRankedRosterTape lam C boundary r
+  let rows (r : OriginalRankedGraphCoins lam C) := protocolPreparationRevealRows lam C boundary (tape r)
+  have hLen (r : OriginalRankedGraphCoins lam C) : (rows r).length = (protocolPreparationJobs lam C).length :=
+    protocolPreparationRevealRows_length lam C boundary (tape r)
+  have hRows : rows x = rows y := by
+    apply List.ext_getElem ((hLen x).trans (hLen y).symm)
+    intro i hx hy
+    let j : Jobs lam C := ⟨i,hLen x ▸ hx⟩
+    have h : (rows x).getD i ([],[]) = (rows y).getD i ([],[]) :=
+      originalRankedGraphCodeOrderFiber_pristineReveal lam C boundary x y hBackground j
+    rwa [List.getD_eq_getElem _ _ hx,List.getD_eq_getElem _ _ hy] at h
+  rw [protocolPreparationReveal_eq,protocolPreparationReveal_eq]
+  exact congrArg (fun r => tup (r.map preparationRevealRowCode)) hRows
+
 private theorem rows_eq {p : List MBQCCopyPlan} (x y : Rows p)
     (hCopy : x.1.val = y.1.val) (hRow : x.2.val = y.2.val) : x = y := by
   rcases x with ⟨i,a⟩

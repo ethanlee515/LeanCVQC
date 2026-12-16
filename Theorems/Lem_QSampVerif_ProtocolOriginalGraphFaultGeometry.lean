@@ -17,10 +17,10 @@ private abbrev Plans (v d bits : ℕ) (π : Equiv.Perm (Fin (3*7^v))) (jobs : Li
 private abbrev Pauli (p : List MBQCCopyPlan) :=
   ∀ j, NativeMeasuredWord (mbqcOriginalRosterGraphWidth p j) × NativeMeasuredWord (mbqcOriginalRosterGraphWidth p j)
 
-variable {v d bits base ambient sourceRounds gates reports : ℕ}
+variable {v d bits base ambient sourceRounds sourceRounds' gates reports : ℕ}
   {π π' : Equiv.Perm (Fin (3*7^v))} {jobs : List PreparationTreeKind} {tapes keys tapes' keys' : List Str}
   (R : FourRosterReplay v d bits base ambient sourceRounds gates reports π jobs tapes keys)
-  (R' : FourRosterReplay v d bits base ambient sourceRounds gates reports π' jobs tapes' keys')
+  (R' : FourRosterReplay v d bits base ambient sourceRounds' gates reports π' jobs tapes' keys')
 
 /-- The same disclosed ordered selections identify the same original
 physical copy for every retained leaf across private code and order tapes. -/
@@ -111,6 +111,55 @@ theorem originalRosterGraphCCZFault_of_selection {K : ℕ}
   unfold originalRosterGraphCCZFault
   apply Bool.eq_iff_iff.mpr
   simp only [decide_eq_true_eq,h]
+
+/-- The physical real copies that feed the original CCZ leaves. -/
+def originalRosterGraphCCZCopies : Set (Fin (Plans v d bits π jobs tapes).length) :=
+  R.originalRosterLeafCopyEmbedding '' {a : PreparationRosterLeaf d jobs | jobs[a.1] = .ccz}
+
+theorem originalRosterGraphCCZCopies_geometry
+    (hSelect : ∀ j, (R.originalRosterJobLeaves j).selected = (R'.originalRosterJobLeaves j).selected)
+    (h : (Plans v d bits π jobs tapes).map MBQCCopyPlan.dimensions =
+      (Plans v d bits π' jobs tapes').map MBQCCopyPlan.dimensions)
+    (i : Fin (Plans v d bits π jobs tapes).length) :
+    i ∈ R.originalRosterGraphCCZCopies ↔ mbqcOriginalRosterGeometryCopies h i ∈ R'.originalRosterGraphCCZCopies := by
+  let E := mbqcOriginalRosterGeometryCopies h
+  constructor
+  · rintro ⟨leaf,hKind,rfl⟩
+    exact ⟨leaf,hKind,(R.originalRosterLeafCopyEmbedding_of_selection R' hSelect h leaf).symm⟩
+  · rintro ⟨leaf,hKind,hLeaf⟩
+    exact ⟨leaf,hKind,E.injective ((R.originalRosterLeafCopyEmbedding_of_selection R' hSelect h leaf).trans hLeaf)⟩
+
+/-- Every retained CCZ copy is a real copy with a plan determined by
+the fixed code and its original disclosed position. -/
+theorem originalRosterGraphCCZCopies_plan
+    (hCode : π = π')
+    (hSelect : ∀ j, (R.originalRosterJobLeaves j).selected = (R'.originalRosterJobLeaves j).selected)
+    (h : (Plans v d bits π jobs tapes).map MBQCCopyPlan.dimensions =
+      (Plans v d bits π' jobs tapes').map MBQCCopyPlan.dimensions)
+    (i : Fin (Plans v d bits π jobs tapes).length) (hi : i ∈ R.originalRosterGraphCCZCopies) :
+    (Plans v d bits π jobs tapes)[i].shape.trapColor = none ∧
+      (Plans v d bits π jobs tapes)[i] = (Plans v d bits π' jobs tapes')[mbqcOriginalRosterGeometryCopies h i] := by
+  obtain ⟨leaf,hKind,rfl⟩ := hi
+  have hCopy := R.originalRosterLeafCopyEmbedding_of_selection R' hSelect h leaf
+  refine ⟨(congrArg (fun p : MBQCCopyPlan => p.shape.trapColor) (R.originalRosterLeafCopy_plan leaf)).trans rfl,?_⟩
+  exact (R.originalRosterCCZLeafCopy_plan_of_code R' hCode leaf hKind).trans
+    (congrArg (fun j : Fin (Plans v d bits π' jobs tapes').length => (Plans v d bits π' jobs tapes')[j]) hCopy.symm)
+
+/-- Transporting the graph Pauli record and disclosed rows preserves
+the original Four exceptional-copy ledger. -/
+theorem originalRosterGraphFourFault_of_selection {K : ℕ}
+    (hSelect : ∀ j, (R.originalRosterJobLeaves j).selected = (R'.originalRosterJobLeaves j).selected)
+    (h : (Plans v d bits π jobs tapes).map MBQCCopyPlan.dimensions =
+      (Plans v d bits π' jobs tapes').map MBQCCopyPlan.dimensions)
+    (marks : Finset (Fin K)) (q : Pauli (Plans v d bits π jobs tapes)) :
+    R.originalRosterGraphFourFault marks q =
+      R'.originalRosterGraphFourFault marks (mbqcOriginalRosterGeometryPauli h q) := by
+  have hBad := R.originalRosterGraphRecordBad_geometry R' h
+    (R.originalRosterLeafCopyEmbedding_of_selection R' hSelect h) marks q
+  funext i l
+  unfold originalRosterGraphFourFault
+  apply Bool.eq_iff_iff.mpr
+  simp only [decide_eq_true_eq,hBad]
 
 end
 

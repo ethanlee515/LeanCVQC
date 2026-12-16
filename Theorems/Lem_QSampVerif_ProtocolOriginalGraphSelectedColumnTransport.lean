@@ -27,10 +27,10 @@ private theorem rows_eq {p : List MBQCCopyPlan} (x y : Rows p)
 /-- Comparing the clear factor on one physical selected copy compares
 its entire original leaf column at the same omitted clear word. -/
 theorem originalRosterGraphRecordColumn_transport
-    {v d bits base ambient sourceRounds gates reports : ℕ}
+    {v d bits base ambient sourceRounds sourceRounds' gates reports : ℕ}
     {π π' : Equiv.Perm (Fin (3*7^v))} {jobs : List PreparationTreeKind} {tapes keys tapes' keys' : List Str}
     (L : FourRosterReplay v d bits base ambient sourceRounds gates reports π jobs tapes keys)
-    (R : FourRosterReplay v d bits base ambient sourceRounds gates reports π' jobs tapes' keys')
+    (R : FourRosterReplay v d bits base ambient sourceRounds' gates reports π' jobs tapes' keys')
     (h : (Plans v d bits π jobs tapes).map MBQCCopyPlan.dimensions =
       (Plans v d bits π' jobs tapes').map MBQCCopyPlan.dimensions)
     (hSelected : ∀ a, mbqcOriginalRosterGeometryRows h (L.originalRosterTerminalByLeaf a) = R.originalRosterTerminalByLeaf a)
@@ -74,6 +74,46 @@ theorem originalRosterGraphRecordColumn_transport
   have he := congrFun hMerge (e x₀)
   change left (e.symm (e x₀)) = right (e x₀) at he
   exact (congrArg left (e.symm_apply_apply x₀)).symm.trans (he.trans (congrArg right hx))
+
+/-- A selected graph column depends only on its own copy factor and
+the omitted clear rows of that copy. -/
+theorem originalRosterGraphRecordColumn_local
+    {v d bits base ambient sourceRounds gates reports : ℕ}
+    {π : Equiv.Perm (Fin (3*7^v))} {jobs : List PreparationTreeKind} {tapes keys : List Str}
+    (R : FourRosterReplay v d bits base ambient sourceRounds gates reports π jobs tapes keys)
+    (a : PreparationRosterLeaf d jobs) :
+    let p := Plans v d bits π jobs tapes
+    let i := R.originalRosterLeafCopyEmbedding a
+    let s := R.originalRosterTerminalByLeaf
+    ∀ (f g : ∀ i : Fin p.length, (Fin p[i].shape.rows → Bool) → ℂ) (z z' : Drop s → Bool),
+    f i = g i →
+    (∀ (j : Fin p[i].shape.rows) (hj : (⟨i,j⟩ : Rows p) ∉ Set.range s), z ⟨⟨i,j⟩,hj⟩ = z' ⟨⟨i,j⟩,hj⟩) →
+    R.originalRosterGraphRecordColumns f z a.1 a.2 = R.originalRosterGraphRecordColumns g z' a.1 a.2 := by
+  obtain ⟨job,leaf⟩ := a
+  intro p i s f g z z' hFactor hDiscard
+  funext x
+  let a : PreparationRosterLeaf d jobs := ⟨job,leaf⟩
+  let bits (a' : Σ t : PreparationRosterLeaf d jobs, Fin (jobs[t.1].resourceRows v)) :=
+    @dite Bool (a'.1 = a) (Classical.propDecidable _) (fun ha =>
+      (PauliBinary.bitsEquiv (jobs[a.1].resourceRows v)).toFun x (ha ▸ a'.2)) (fun _ => false)
+  let left := mbqcOriginalTerminalMergedWord s z bits
+  let right := mbqcOriginalTerminalMergedWord s z' bits
+  unfold originalRosterGraphRecordColumns mbqcOriginalSelectedLeafColumn
+  change f i (fun j => left ⟨i,j⟩) = g i (fun j => right ⟨i,j⟩)
+  rw [hFactor]
+  apply congrArg (g i)
+  funext j
+  let E := mbqcOriginalTerminalSelectionBasis s Unit
+  have hL := E.apply_symm_apply (z,bits,())
+  have hR := E.apply_symm_apply (z',bits,())
+  by_cases hj : (⟨i,j⟩ : Rows p) ∈ Set.range s
+  · obtain ⟨b,hb⟩ := hj
+    have l : left (s b) = bits b := congrFun (congrArg (fun t => t.2.1) hL) b
+    have r : right (s b) = bits b := congrFun (congrArg (fun t => t.2.1) hR) b
+    exact (congrArg left hb).symm.trans ((l.trans r.symm).trans (congrArg right hb))
+  · let j' : Drop s := ⟨⟨i,j⟩,hj⟩
+    exact (congrFun (congrArg Prod.fst hL) j').trans
+      ((hDiscard j hj).trans (congrFun (congrArg Prod.fst hR) j').symm)
 
 end
 
