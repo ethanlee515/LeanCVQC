@@ -48,7 +48,8 @@ theorem originalGraphFourPhysicalFamily_of_actual
     (hSlots : ∀ k : PreparationTreeKind, 6*k.resourceRows (V lam C) ≤ protocolFourGateSlots lam C ∧
       3*k.resourceRows (V lam C) ≤ protocolFourReportSlots lam C)
     (A : InitialBoundary Vfy beforeCCZ Pprep split tracks lam C)
-    (origin : GraphStartKey lam C → Str) (history : GraphStartKey lam C → Transcript) :
+    (origin : GraphStartKey lam C → Str) (history : GraphStartKey lam C → Transcript)
+    (record : GraphStartKey lam C → InitialBoundary Vfy beforeCCZ Pprep split tracks lam C → Prop) :
     let x := commonInput lam C
     let first := (offset x).length
     let last := beforeCCZ.rounds x
@@ -63,30 +64,38 @@ theorem originalGraphFourPhysicalFamily_of_actual
       W.tape = origin p ∧ W.prior = history p ∧ W.tape.drop first = reference.drop first ∧
       A.run.SuffixGeometryEq W.run ∧ W.layout.place = A.layout.place ∧
       last+W.run.horizon = prior.rounds x ∧ ProtocolOriginalForestTargetView prior bank retained W ∧
-      W.layout.originalTargetCCZOrder = targetOrder) →
+      W.layout.originalTargetCCZOrder = targetOrder ∧
+      W.run.orders = A.run.orders ∧ W.run.orders = FourRosterReplay.secrets W.layout.tapes ∧ record p W) →
     ∃ L : OriginalCCZPhysicalBoundaryFamily A.run A.member 0 Vfy x last g r split tracks lam C,
       (∀ p, A.run.SuffixGeometryEq (L.witness p).run) ∧
+      (∀ p, (L.witness p).run.orders = A.run.orders ∧
+        (L.witness p).run.orders = FourRosterReplay.secrets (L.witness p).layout.tapes) ∧
       ∀ p,
         let key := originalGraphFourStartPadWord A.run A.jobs A.member p
         let W := L.witness p
         W.tape = origin key ∧ W.prior = history key ∧ W.tape.drop first = reference.drop first ∧
-        ProtocolOriginalForestTargetData prior bank retained offset A.layout.place targetOrder hSlots W (L.fresh p) := by
+        ProtocolOriginalForestTargetData prior bank retained offset A.layout.place targetOrder hSlots W (L.fresh p) ∧
+        record key W := by
   intro x first last g r targetOrder h
   let keep (c : CCZ lam C) (root : TargetOriginalFourRootPads (V lam C) lam C)
       (W : InitialBoundary Vfy beforeCCZ Pprep split tracks lam C) : Prop :=
     W.tape = origin (c,root) ∧ W.prior = history (c,root) ∧ W.tape.drop first = reference.drop first ∧
     A.run.SuffixGeometryEq W.run ∧ W.layout.place = A.layout.place ∧
     last+W.run.horizon = prior.rounds x ∧ ProtocolOriginalForestTargetView prior bank retained W ∧
-    W.layout.originalTargetCCZOrder = targetOrder
+    W.layout.originalTargetCCZOrder = targetOrder ∧
+    W.run.orders = A.run.orders ∧ W.run.orders = FourRosterReplay.secrets W.layout.tapes ∧ record (c,root) W
   obtain ⟨L,hKeep,hFresh⟩ := originalCCZPhysicalBoundaryFamily_zero_of_startPads_with A.run A.jobs A.member hSlots
     keep (fun c root => h (c,root))
-  refine ⟨L,?_,?_⟩
+  refine ⟨L,?_,?_,?_⟩
   · intro p
     exact (hKeep p).2.2.2.1
   · intro p
-    have hk := hKeep p
-    have hOrders := protocolDistillationOrderTable_sameSuffix lam C first (L.witness p).tape reference hk.2.2.1
-    refine ⟨hk.1,hk.2.1,hk.2.2.1,hk.2.2.2.2.2.2.1,hk.2.2.2.2.2.1,hk.2.2.2.2.1,?_,hFresh p,hk.2.2.2.2.2.2.2⟩
+    obtain ⟨_,_,_,_,_,_,_,_,hOrders,hTapes,_⟩ := hKeep p
+    exact ⟨hOrders,hTapes⟩
+  · intro p
+    obtain ⟨hTape,hPast,hSuffix,_,hPlace,hClock,hView,hLayoutOrder,_,_,hRecord⟩ := hKeep p
+    have hOrders := protocolDistillationOrderTable_sameSuffix lam C first (L.witness p).tape reference hSuffix
+    refine ⟨hTape,hPast,hSuffix,⟨hView,hClock,hPlace,?_,hFresh p,hLayoutOrder⟩,hRecord⟩
     intro i
     exact congrArg (targetCCZSecretOrder (targetInstructionRosterBase lam C i.val.val)) hOrders
 
