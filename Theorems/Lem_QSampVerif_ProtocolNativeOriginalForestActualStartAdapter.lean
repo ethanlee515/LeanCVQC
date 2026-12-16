@@ -274,6 +274,28 @@ theorem OriginalGraphFourStartFactor.startCharts_eq
   ⟨F.boundary.startFreshPlacement_eq G.boundary hDepth hPlace hGeometry,
     F.boundary.startBlank_eq G.boundary hDepth hPlace slots⟩
 
+/-- A common accepted placement fixes both initial columns across
+all of the original code and order tapes. -/
+theorem OriginalGraphFourStartFactor.startCharts_eq_of_place
+    {otherOrders : TargetCCZIndex lam C → Fin 3 → Bool}
+    (G : OriginalGraphFourStartFactor (Vfy := Vfy) (beforeCCZ := beforeCCZ) (prior := prior)
+      (Pprep := Pprep) (split := split) (tracks := tracks) lam C P bank retained offset otherOrders slots)
+    (hDepth : 0 < D lam C) (hPlace : F.boundary.layout.place = G.boundary.layout.place) :
+    F.startFresh hDepth = G.startFresh hDepth ∧ F.startBlank hDepth = G.startBlank hDepth := by
+  let A := F.boundary
+  let B := G.boundary
+  have hNodes : A.run.nodes = B.run.nodes := by
+    unfold NativeCCZRun.nodes
+    rw [A.jobs,B.jobs]
+  have hState : A.seed = B.seed := A.initialSeed.trans
+    ((congrArg (NativeCCZKeyState.initial (Pprep lam C).n) hNodes).trans B.initialSeed.symm)
+  have hChart := A.layout.selectedPhysicalInput_eq_of_place B.layout A.run B.run A.jobs B.jobs hDepth A.seed B.seed
+    hPlace A.roster B.roster (fun _ => congrArg (cczStateMembers _ ∘ NativeCCZKeyState.verifierState) hState)
+  refine ⟨?_,A.startBlank_eq B hDepth hPlace slots⟩
+  apply Function.Embedding.ext
+  intro z
+  exact congrArg (fun chart : TargetSelectedPhysicalInput (V lam C) lam C (Pprep lam C).n => chart.originalFreshWire z) hChart
+
 /-- The all-live reference of the same actual zero-boundary placement. -/
 def OriginalGraphFourStartFactor.startReference (hDepth : 0 < D lam C) :
     Matrix (Qubits (Pprep lam C).n) (Qubits (Pprep lam C).n) ℂ :=
