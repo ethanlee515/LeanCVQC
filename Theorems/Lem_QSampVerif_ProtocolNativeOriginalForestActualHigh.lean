@@ -7,6 +7,7 @@ set_option maxRecDepth 15500
 set_option synthInstance.maxSize 512
 set_option backward.isDefEq.respectTransparency true
 set_option cleanup.letToHave false
+set_option linter.style.haveILetI false
 
 namespace QSampVerif.HNTest.NativeMeasurement
 
@@ -107,6 +108,62 @@ theorem OriginalForestActualFamily.highCell_nonneg (y : Qubits (compiledTargetCi
     apply Q.originalNodePauliReadout_re_nonneg
     exact fun ρ hρ z => (((OriginalForestActualFamily.nodeCell spec member j node A a m).positive p ρ hρ).1 z).1
   · exact le_rfl
+
+/-- The literal Pauli reader uses the current order bits only in its
+disclosed-member predicate. A missing final Bell round gives zero. -/
+theorem OriginalForestActualFamily.highCell_eq_on_currentOrder
+    (o : Pick)
+    (hOrder : ∀ i g, R.orders.getD (cczUseControlJob (firstNodeJob (R.rootAt j).before node) i g) false = o i g) :
+    let k := rank j node
+    let cap := Vfy.msgBound (commonInput lam C)
+    let v := V lam C
+    let chosen := currentMember R member j node m
+    let B := selectedFamily R member j node A.family m
+    let z : R.originalCCZForestSlots lam C k chosen → Pad (Positions v) := fun _ => ⟨0,0⟩
+    let T := R.originalCCZForestSlots lam C (k+1) chosen → Pad (Positions v)
+    let D := R.originalCCZForestNextPadEquiv (lam := lam) (C := C) chosen j node
+    let F := NativePacketPathFields.adaptive P
+      (Q.originalCCZSelectedNodeNext node (chosen j) split tracks (clock (beforeCCZ := beforeCCZ) j node)
+        (protocolFourGateSlots lam C) (protocolFourReportSlots lam C) cap)
+      (clock (beforeCCZ := beforeCCZ) j node) Rounds a common
+    let cell := OriginalForestActualFamily.nodeCell spec member j node A a m
+    let child (u : Fin 14 → RegisterBasis v 3) := ∏ i, clear j (node.childSource i) (u i)
+    let out (p : T) := pureNodeOutside R chosen j node B z slots clear orders fresh retired blank (D p).2
+    letI : Fintype T := Fintype.ofFinite _
+    OriginalForestActualFamily.highCell spec member j node A Q common G clear fresh retired blank leaf a m q s d =
+      if NativeCCZRun.originalCCZForestVisibleWidth v F cap ∧
+          ¬originalCCZNodeLow v split q s d (R.originalCCZNodeBadIndex leaf j node) then
+        (Fintype.card T : ℂ)⁻¹ • ∑ p : T,
+          Q.originalNodePauliReadout node (chosen j) split tracks R.π cap F q s d G (D p).1 child (out p)
+            (cell.read p) (fun b => ∀ i, chosen j node i = orderedNativeUseMembers (useDecodedBit (b.1 i).2.2) (o i))
+      else 0 := by
+  intro k cap v chosen B z T D F cell child out
+  letI : Fintype T := Fintype.ofFinite _
+  let E := selectedPadEquiv R member j node lam C m
+  have hWitness (p : R.originalCCZForestSlots lam C k chosen → Pad (Positions v)) :
+      B.witness p = A.family.witness (E.symm p) :=
+    (congrArg B.witness (E.apply_symm_apply p).symm).trans
+      (selectedFamily_witness R member j node A.family m (E.symm p))
+  have hGeo : B.HasGeometry := fun p => by rw [hWitness]; exact A.geometry _
+  have hOrders : (B.witness z).run.orders = R.orders := by rw [hWitness]; exact A.order _
+  have hSelected := onNode_selected_eq_common R chosen j node B hGeo a z hOrders
+  have hKeep : (onNode R chosen j node B z a).selected =
+      (fun b => ∀ i, chosen j node i = orderedNativeUseMembers (useDecodedBit (b.1 i).2.2) (o i)) := by
+    funext b
+    have ho (i : Fin 14) : (fun g => R.orders.getD
+      (cczUseControlJob (firstNodeJob (R.rootAt j).before node) i g) false) = o i := funext (hOrder i)
+    exact propext ((hSelected b).trans (by simp only [ho]))
+  unfold OriginalForestActualFamily.highCell
+  dsimp only
+  rw [show (onNode R chosen j node B z a).selected = _ from hKeep]
+
+theorem OriginalForestActualFamily.highCell_eq_zero_of_short
+    (hShort : P.steps.length < clock (beforeCCZ := beforeCCZ) j node+154) :
+    OriginalForestActualFamily.highCell spec member j node A Q common G clear fresh retired blank leaf a m q s d = 0 := by
+  unfold OriginalForestActualFamily.highCell
+  dsimp only
+  refine if_neg fun h => (Nat.not_le_of_gt hShort) ?_
+  exact NativeCCZRun.originalCCZForestVisibleWidth_length (V lam C) P _ _ _ a common h.1
 
 end
 
