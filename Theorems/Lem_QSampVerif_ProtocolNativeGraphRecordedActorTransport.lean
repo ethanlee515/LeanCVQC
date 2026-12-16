@@ -131,6 +131,36 @@ theorem protocolNativeGraphOriginalRecordedOutput_reindexRaw {A O R B I I' J : T
     rw [← index.sum_comp]
   · simp only [if_neg h]
 
+/-- The recorded observer and both source operators can be read on the
+common clock, shared prior log and shared raw source index in one step. -/
+theorem protocolNativeGraphOriginalRecordedOutput_onCommonCell {A O R B I I' J : Type*}
+    [Fintype A] [Fintype R] [DecidableEq R] [Fintype I] [Fintype I'] [Fintype J]
+    {e₁ z₁ e₂ z₂ : ℕ}
+    (front : ClassicalVerifier) (P : Prover) (x : Str)
+    {N N' : ℕ} {majority majority' : Bool} (hN : N = N') (hMajority : majority = majority')
+    (cap r : ℕ) [NeZero r] (plans : List MBQCCopyPlan) (columns : ∀ i : Fin plans.length, 0 < plans[i].shape.columns)
+    (oldLog log : RSPAttemptLog) (hLog : oldLog = log)
+    (E : MBQCOriginalRosterBasis plans R 0 ≃ B × R) (ψ φ : B → ℂ)
+    (spectator : Matrix R J ℂ) (aux : Matrix R R ℂ)
+    (equator₁ : Fin e₁ ↪ Inputs plans) (comp₁ : Fin z₁ ↪ Inputs plans)
+    (equator₂ : Fin e₂ ↪ Inputs plans) (comp₂ : Fin z₂ ↪ Inputs plans)
+    (K : Letters e₁ z₁ → I → Matrix (Qubits P.n) (MBQCOriginalRosterBasis plans R 0) ℂ)
+    (L : Letters e₂ z₂ → I → Matrix (Qubits P.n) (MBQCOriginalRosterBasis plans R 0) ℂ)
+    (selected : A ↪ Rows plans) (allowL : Letters e₁ z₁ → Prop) (allowR : Letters e₂ z₂ → Prop)
+    (observe : NativeRecordedGraphObserver P N majority plans A O) (index : I' ≃ I) :
+    protocolNativeGraphOriginalRecordedOutput front (nativeRecordedGraphProver P majority) x (2*N) cap r plans columns
+      oldLog E ψ φ spectator aux equator₁ comp₁ equator₂ comp₂ K L selected allowL allowR observe =
+    protocolNativeGraphOriginalRecordedOutput front (nativeRecordedGraphProver P majority') x (2*N') cap r plans columns
+      log E ψ φ spectator aux equator₁ comp₁ equator₂ comp₂
+      (fun d i => K d (index i)) (fun d i => L d (index i)) selected allowL allowR
+      (nativeRecordedGraphObserverEquiv P plans A O hN hMajority observe) := by
+  subst log
+  refine (protocolNativeGraphOriginalRecordedOutput_transport front P x hN hMajority cap r plans columns
+    oldLog E ψ φ spectator aux equator₁ comp₁ equator₂ comp₂ K L selected allowL allowR observe).trans ?_
+  exact protocolNativeGraphOriginalRecordedOutput_reindexRaw front (nativeRecordedGraphProver P majority') x
+    (2*N') cap r plans columns oldLog E ψ φ spectator aux equator₁ comp₁ equator₂ comp₂ K L selected allowL allowR
+    (nativeRecordedGraphObserverEquiv P plans A O hN hMajority observe) index
+
 /-- The outer mean over original unused replies keeps its full
 denominator under the exact original finite reindexing. -/
 theorem nativeRecordedGraphUnusedMean_reindex {U U' Y : Type*} [Fintype U] [Fintype U']

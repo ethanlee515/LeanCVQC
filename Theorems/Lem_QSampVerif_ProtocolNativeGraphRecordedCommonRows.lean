@@ -48,6 +48,21 @@ theorem protocolNativeGraphRecordedReadout_realMean {U O : Type*} [Fintype U]
   simp only [Pi.smul_apply,Finset.sum_apply,Complex.real_smul,smul_eq_mul,
     Complex.ofReal_mul,Complex.ofReal_pow,Complex.ofReal_natCast,Complex.ofReal_ofNat,Complex.ofReal_inv]
 
+/-- Changing the chart of the original unused replies preserves the
+literal readout and the uniform reference normalization. -/
+theorem protocolNativeGraphRecordedReadout_reindexedMean {U U' O : Type*} [Fintype U] [Fintype U']
+    (number exponential : ℕ) (branch : U → O → ℂ) (read : O → ℂ) (scale : ℝ)
+    (index : U' ≃ U) (transported : U' → O → ℂ)
+    (hRead : ∀ o, read o = ((number : ℂ)*(2 : ℂ)^exponential) •
+      ((Fintype.card U : ℂ)⁻¹ • ∑ u : U, branch u o))
+    (hScale : ((number : ℝ)*(2 : ℝ)^exponential) = scale)
+    (hBranch : ∀ u, branch (index u) = transported u) :
+    read = scale • ((Fintype.card U' : ℝ)⁻¹ • ∑ u : U', transported u) := by
+  have hSum : (∑ u : U, branch u) = ∑ u : U', transported u :=
+    (index.sum_comp branch).symm.trans (Finset.sum_congr rfl fun u _ => hBranch u)
+  have hCard := Fintype.card_congr index
+  rw [protocolNativeGraphRecordedReadout_realMean number exponential branch read hRead, hScale, ← hCard, hSum]
+
 /-- Reindex one original roster's recorded graph output on a common
 physical chart, retaining the literal Bell, edge, Pauli and terminal
 records and using the same chronological Fourier tables. -/
