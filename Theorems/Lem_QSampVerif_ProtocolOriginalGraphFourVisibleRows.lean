@@ -251,40 +251,59 @@ theorem originalGraphFourRankedReplay_selections (lam : ℕ) (C : TargetCircuit)
   congrArg Prod.snd (originalRankedGraphCodeOrderFiber_pristineReveal lam C
     (offset (commonInput lam C)).length left right background (FourRosterReplay.job i))
 
-/-- A common disclosed ranked selection gives the same original Four
-ciphertext at each visible reply, on all actual replaying key banks. -/
-theorem originalGraphFourRankedReplay_visibleOuter_eq
+/-- The visible ciphertext equation for two ranked replays of the same
+public Four selection and original exceptional-copy ledger. -/
+def OriginalGraphFourRankedReplayVisibleOuterEqSpec
     (lam : ℕ) (C : TargetCircuit) (offset physicalBase : Str → Str)
-    (left right : OriginalRankedGraphCoins lam C)
-    (background : (originalRankedGraphCodeOrderFiber lam C left).1 = (originalRankedGraphCodeOrderFiber lam C right).1)
-    {rounds rounds' ambient : ℕ} (hRounds : rounds = rounds') {keys keys' decoKeys : List Str}
+    (left right : OriginalRankedGraphCoins lam C) : Prop :=
+  ∀ (_background : (originalRankedGraphCodeOrderFiber lam C left).1 = (originalRankedGraphCodeOrderFiber lam C right).1)
+    {rounds rounds' ambient : ℕ} (_hRounds : rounds = rounds') {keys keys' decoKeys : List Str}
     (L : RankedReplay lam C offset physicalBase rounds ambient
       (protocolNativePristineRankedRosterTape lam C (offset (commonInput lam C)).length left) keys)
     (R : RankedReplay lam C offset physicalBase rounds' ambient
       (protocolNativePristineRankedRosterTape lam C (offset (commonInput lam C)).length right) keys')
     (D₁ : RankedReplay lam C offset physicalBase rounds' ambient
       (protocolNativePristineRankedRosterTape lam C (offset (commonInput lam C)).length right) decoKeys)
-    (P : Prover) (cut readCap decoCap deco count : ℕ) (past past' : Transcript) (hLen : past.length = past'.length)
+    (P : Prover) (cut readCap decoCap deco count : ℕ) (past past' : Transcript) (_hLen : past.length = past'.length)
     (css css' : ∀ i, AddSubgroup (Word (Width lam C i))) (s s' : Fin (fourPreparationJobIndices (Jobs lam C)).length → ℂ)
     (F : FourOriginalRosterClear (D lam C) (Width lam C) (Pattern lam C) css s 0)
     (F' : FourOriginalRosterClear (D lam C) (Width lam C) (Pattern lam C) css' s' 0)
-    (hBad : ∀ i, (F i).bad = (F' i).bad) (G : Matrix (Qubits P.n) (Rows lam C → Bool) ℂ)
+    (_hBad : ∀ i, (F i).bad = (F' i).bad) (G : Matrix (Qubits P.n) (Rows lam C → Bool) ℂ)
     (a : Path P cut 1) (r : Path P (cut+1) (Cuts lam C))
-    (q : ∀ i : Fin (Cuts lam C), Key (3*fourOriginalRosterWidth (D lam C) (Width lam C) i.val)) (t : Path P deco count) :
+    (q : ∀ i : Fin (Cuts lam C), Key (3*fourOriginalRosterWidth (D lam C) (Width lam C) i.val)) (t : Path P deco count),
     let first := (offset (commonInput lam C)).length
     let disclosure (z : OriginalRankedGraphCoins lam C) :=
       (protocolPreparationReveal lam C first (protocolNativePristineRankedRosterTape lam C first z)).take decoCap
     L.originalGraphFourVisibleOuter L P cut readCap decoCap deco count past (disclosure left) css s F G a r q t =
-      R.originalGraphFourVisibleOuter D₁ P cut readCap decoCap deco count past' (disclosure right) css' s' F' G a r q t := by
-  subst rounds'
-  intro first disclosure
-  have hDisclosure : disclosure left = disclosure right := congrArg (·.take decoCap)
-    (originalRankedGraphCodeOrderFiber_pristineDisclosure lam C first left right background)
-  rw [← hDisclosure]
-  exact originalGraphFourVisibleOuter_eq L R D₁ P cut readCap decoCap deco count past past' (disclosure left) hLen
-    (originalGraphFourRankedReplay_selections lam C offset physicalBase left right background L R)
-    (originalGraphFourRankedReplay_place_eq lam C offset physicalBase left right background L D₁)
-    css css' s s' F F' hBad G a r q t
+      R.originalGraphFourVisibleOuter D₁ P cut readCap decoCap deco count past' (disclosure right) css' s' F' G a r q t
+
+/-- A common disclosed ranked selection gives the same original Four
+ciphertext at each visible reply, on all actual replaying key banks. -/
+theorem originalGraphFourRankedReplay_visibleOuter_eq
+    (lam : ℕ) (C : TargetCircuit) (offset physicalBase : Str → Str)
+    (left right : OriginalRankedGraphCoins lam C) :
+    OriginalGraphFourRankedReplayVisibleOuterEqSpec lam C offset physicalBase left right := by
+  intro background rounds rounds' ambient hRounds keys keys' decoKeys L R D₁ P cut readCap decoCap deco count past past' hLen
+    css css' s s' F F' hBad G a r q t first disclosure
+  let sameOuter (n : ℕ) : Prop :=
+    ∀ (R : RankedReplay lam C offset physicalBase n ambient
+        (protocolNativePristineRankedRosterTape lam C first right) keys')
+      (D : RankedReplay lam C offset physicalBase n ambient
+        (protocolNativePristineRankedRosterTape lam C first right) decoKeys),
+      L.originalGraphFourVisibleOuter L P cut readCap decoCap deco count past (disclosure left) css s F G a r q t =
+        R.originalGraphFourVisibleOuter D P cut readCap decoCap deco count past' (disclosure right) css' s' F' G a r q t
+  have hSame : sameOuter rounds := by
+    intro R₀ D₀
+    have hDisclosure : disclosure left = disclosure right := congrArg (·.take decoCap)
+      (originalRankedGraphCodeOrderFiber_pristineDisclosure lam C first left right background)
+    have hOuter := originalGraphFourVisibleOuter_eq L R₀ D₀ P cut readCap decoCap deco count past past' (disclosure left) hLen
+      (originalGraphFourRankedReplay_selections lam C offset physicalBase left right background L R₀)
+      (originalGraphFourRankedReplay_place_eq lam C offset physicalBase left right background L D₀)
+      css css' s s' F F' hBad G a r q t
+    exact hOuter.trans (congrArg (fun msg =>
+      R₀.originalGraphFourVisibleOuter D₀ P cut readCap decoCap deco count past' msg css' s' F' G a r q t) hDisclosure)
+  exact (Eq.mp (congrArg sameOuter hRounds) hSame) R D₁
+
 
 /-- An admitted Four row supplies its actual public path and the placement of
 the decorated ciphertext, with the original exceptional-copy ledger. -/
