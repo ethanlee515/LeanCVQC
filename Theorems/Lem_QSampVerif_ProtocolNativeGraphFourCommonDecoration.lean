@@ -72,26 +72,16 @@ private theorem publicDecoration_eq_of_matchesFourData
   subst B
   rfl
 
-/-- The kept average of a passing Four row is a weighted sum of
-original CCZ start-pad averages. Each decoration reply shares one
-outer operator across the physical pad and history witnesses. -/
-theorem protocolNativeGraphFour_commonDecorationAverage
+def ProtocolNativeGraphFourCommonDecorationAverageSpec
     {S : QFHEScheme} {b : ℕ} {front beforeCCZ prior Vfy : ClassicalVerifier}
-    {Pprep : ℕ → TargetCircuit → Prover} {suffix offset physicalBase bank retained context targetSeed : Str → Str}
+    {Pprep : ℕ → TargetCircuit → Prover} {suffix offset physicalBase bank retained : Str → Str}
     {family : ℕ → TargetCircuit → PublicSource}
     {split : Fin 8 ≃ Fin 4 ⊕ Fin 4} {tracks : Fin 4 ≃ Bool × Fin 2}
     {Ref : Type*} [Fintype Ref] [DecidableEq Ref]
     (lam : ℕ) (C : TargetCircuit) (P : Prover) (reference : Str)
-    (hPassing : ProtocolNativeGraphFourPassingCCZSpec (S := S) (b := b) (front := front)
-      (beforeCCZ := beforeCCZ) (prior := prior) (V := Vfy) (Pprep := Pprep)
-      (suffix := suffix) (offset := offset) (physicalBase := physicalBase) (family := family)
-      (Ref := Ref) lam C P reference)
     (w : CCZ lam C → Leaves lam C → Str × Transcript) (pub : CCZ lam C → Transcript → Str)
-    (slots : Slots lam C) (hDepth : 0 < D lam C) (hSeed : TargetInitialFromViewSpec context targetSeed)
-    (fourWeight : ℝ) (hFourWeight : 0 ≤ fourWeight)
-    (hStart : ProtocolNativeGraphFourPhysicalStartSpec S b front beforeCCZ prior Vfy (Pprep := Pprep)
-      (suffix := suffix) (offset := offset) (physicalBase := physicalBase) (bank := bank) (retained := retained)
-      (family := family) (split := split) (tracks := tracks) lam C P reference w pub slots) :
+    (slots : Slots lam C) (hDepth : 0 < D lam C)
+    (fourWeight : ℝ) : Prop :=
     let x := commonInput lam C
     let cut := front.rounds x
     let start := cut+1
@@ -193,7 +183,33 @@ theorem protocolNativeGraphFour_commonDecorationAverage
         ∑ c, (Fintype.card (TargetOriginalFourRootPads v lam C) : ℂ)⁻¹ • ∑ root, kept c root) =
         ∑ q : Path P deco count, ((fourWeight * forestWeight q : ℝ) : ℂ) •
           ((Fintype.card ((A q).run.originalCCZForestSlots lam C 0 (A q).member → Pad (Positions v)) : ℂ)⁻¹ •
-            ∑ p, normalized q p) := by
+            ∑ p, normalized q p)
+
+/-- The kept average of a passing Four row is a weighted sum of
+original CCZ start-pad averages. Each decoration reply shares one
+outer operator across the physical pad and history witnesses. -/
+theorem protocolNativeGraphFour_commonDecorationAverage
+    {S : QFHEScheme} {b : ℕ} {front beforeCCZ prior Vfy : ClassicalVerifier}
+    {Pprep : ℕ → TargetCircuit → Prover} {suffix offset physicalBase bank retained context targetSeed : Str → Str}
+    {family : ℕ → TargetCircuit → PublicSource}
+    {split : Fin 8 ≃ Fin 4 ⊕ Fin 4} {tracks : Fin 4 ≃ Bool × Fin 2}
+    {Ref : Type*} [Fintype Ref] [DecidableEq Ref]
+    (lam : ℕ) (C : TargetCircuit) (P : Prover) (reference : Str)
+    (hPassing : ProtocolNativeGraphFourPassingCCZSpec (S := S) (b := b) (front := front)
+      (beforeCCZ := beforeCCZ) (prior := prior) (V := Vfy) (Pprep := Pprep)
+      (suffix := suffix) (offset := offset) (physicalBase := physicalBase) (family := family)
+      (Ref := Ref) lam C P reference)
+    (w : CCZ lam C → Leaves lam C → Str × Transcript) (pub : CCZ lam C → Transcript → Str)
+    (slots : Slots lam C) (hDepth : 0 < D lam C) (hSeed : TargetInitialFromViewSpec context targetSeed)
+    (fourWeight : ℝ) (hFourWeight : 0 ≤ fourWeight)
+    (hStart : ProtocolNativeGraphFourPhysicalStartSpec S b front beforeCCZ prior Vfy (Pprep := Pprep)
+      (suffix := suffix) (offset := offset) (physicalBase := physicalBase) (bank := bank) (retained := retained)
+      (family := family) (split := split) (tracks := tracks) lam C P reference w pub slots) :
+    ProtocolNativeGraphFourCommonDecorationAverageSpec (S := S) (b := b) (front := front) (beforeCCZ := beforeCCZ) (prior := prior) (Vfy := Vfy)
+      (Pprep := Pprep) (suffix := suffix) (offset := offset) (physicalBase := physicalBase) (bank := bank)
+      (retained := retained) (family := family) (split := split) (tracks := tracks) (Ref := Ref)
+      lam C P reference w pub slots hDepth fourWeight := by
+  unfold ProtocolNativeGraphFourCommonDecorationAverageSpec
   intro x cut start jobs v d N g r deco count last first width pattern book tapes π setup sourceRounds bits targetOrder
     hPrior hTarget hFrontPass hPriorPass hClock hNext observe hLiteral css s hFrame hCSS columns fault hClean
     η aux disclosure a raw G decode path pass kept hAll
