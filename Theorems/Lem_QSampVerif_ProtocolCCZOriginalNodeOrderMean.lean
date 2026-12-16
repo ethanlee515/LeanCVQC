@@ -74,4 +74,36 @@ theorem originalNodeSelectedOrder_mean_le {B : Type*} [Fintype B] (labels : B �
   apply mul_le_mul_of_nonneg_left _ (by positivity)
   exact Finset.sum_le_sum fun u _ => Finset.sum_le_sum fun b _ => hCharge u b _
 
+/-- A complete strict clear refinement fixes exactly one original
+private order per executed node. The uniform cost of a fixed disclosed
+member history is the product of those independent probabilities. -/
+theorem originalForestSelectedOrder_mean {K Y : Type*} [Fintype K] [AddCommMonoid Y] [Module ℂ Y]
+    (labels : K → UseLabels) (member : K → Order) (read : (K → Order) → Y) :
+    let selected (i : K) := (originalNodeSelectedOrderEquiv (labels i)).symm (member i)
+    ((Fintype.card Order : ℂ)⁻¹)^(Fintype.card K) • read selected =
+      (Fintype.card (K → Order) : ℂ)⁻¹ • ∑ order : K → Order,
+        if ∀ i j, member i j = orderedNativeUseMembers (useDecodedBit (labels i j).2.2) (order i j)
+          then read order else 0 := by
+  intro selected
+  have hOrder (o : K → Order) :
+      (∀ i j, member i j = orderedNativeUseMembers (useDecodedBit (labels i j).2.2) (o i j)) ↔ o = selected := by
+    constructor
+    · intro h
+      exact funext fun i => (originalNodeSelectedOrderEquiv (labels i)).eq_symm_apply.mpr (funext (h i)).symm
+    · rintro rfl i
+      exact originalNodeSelectedOrderEquiv_match (labels i) (member i)
+  have hsum : (∑ o : K → Order, if o = selected then read o else 0) = read selected :=
+    (Finset.sum_eq_single_of_mem selected (Finset.mem_univ _)
+      (f := fun o => if o = selected then read o else 0) (fun o _ ho => if_neg ho)).trans (if_pos rfl)
+  have hcard : (Fintype.card (K → Order) : ℂ)⁻¹ =
+      ((Fintype.card Order : ℂ)⁻¹)^(Fintype.card K) := by
+    rw [show Fintype.card (K → Order) = (Fintype.card Order)^(Fintype.card K) from Fintype.card_fun]
+    rw [Nat.cast_pow,inv_pow]
+  have hselect : (∑ o : K → Order,
+      if ∀ i j, member i j = orderedNativeUseMembers (useDecodedBit (labels i j).2.2) (o i j)
+        then read o else 0) = read selected := by
+    refine Eq.trans (Finset.sum_congr rfl fun o _ => ?_) hsum
+    exact if_congr (hOrder o) rfl rfl
+  rw [hselect,hcard]
+
 end QSampVerif.TriorthogonalCCZ.NativeCCZRun

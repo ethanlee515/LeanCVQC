@@ -74,20 +74,21 @@ noncomputable def originalCCZForestOutsideCipherGroup
 
 /-- Exactly the original padded outside physical product is supplied
 by the whole-forest pad at the current cut. -/
-theorem originalCCZForestPreparedOutsideProduct_cipher
-    (hRoster : B.roster = R.roster) (hPerm : B.perm = flatTrapPermutation R.π)
+theorem originalCCZForestPreparedOutsideProduct_cipher_at
+    (hPerm : B.perm = flatTrapPermutation R.π)
     (member : R.Roots → CCZPublicMembers depth) (j : R.Roots) (node : CCZTreeNode depth)
     (gates reports : ℕ) (hSlots : ∀ k : PreparationTreeKind, 6*k.resourceRows v ≤ gates ∧ 3*k.resourceRows v ≤ reports)
     (clear : R.Clear) (order : TargetCCZIndex lam C → Fin 3 → Bool)
     (fresh : TargetOriginalFreshPacket lam C × Fin (3*7^v) ↪ Fin ambient)
-    (hFresh : ∀ i : R.Roots, Disjoint (Set.range fresh) (Set.range (R.originalCCZReplayBlock B hJobs i).place))
+    (geom : R.OriginalCCZForestSlot lam C × Fin (3*7^v) ↪ Fin ambient)
+    (hTree : ∀ (i : R.Roots) p u, geom (.inl (i,p),u) = (R.originalCCZReplayBlock B hJobs i).place (p,u))
+    (hFresh : ∀ p u, geom (.inr p,u) = fresh (p,u))
     (pad : R.OriginalCCZForestSlot lam C → Pad (Positions v))
     (hAux : ∀ (i : R.Roots) n, n ∈ R.originalCCZTreeRest (R.literalForestNodeEquiv (j,node)).val i →
       ∀ p : CCZNodeAuxPacket, pad (.inl (i,.inr (n,p))) =
         (R.originalCCZReplayBlock B hJobs i).originalPacketPad (.inr (n,p)) B.keyDigits)
     (x : Qubits ambient) :
     let J := R.OriginalCCZForestOutside (lam := lam) (C := C) member j node
-    let geom := R.originalCCZForestPlace B hJobs hRoster fresh hFresh
     let q := R.originalCCZForestPlaceOn geom J
     let E := R.originalCCZForestOutsideGroupIndex (lam := lam) (C := C) member j node
     let k r := pad (R.originalCCZForestOutsideGroupSlot (E.symm r))
@@ -95,7 +96,7 @@ theorem originalCCZForestPreparedOutsideProduct_cipher
       (R.originalCCZForestPreparedOutsideGroup B hJobs member j node gates reports hSlots clear order)
     (packetBankPadMatrix R.π k *ᵥ φ) (ambientPacketBasis q x).1 =
       ∏ a, R.originalCCZForestOutsideCipherGroup B hJobs member j node gates reports hSlots clear order fresh pad x a := by
-  intro J geom q E k φ
+  intro J q E k φ
   let Group := R.OriginalCCZForestOutsideGroup (lam := lam) (C := C) member j node
   let A := R.originalCCZForestOutsideRole (lam := lam) (C := C) (member := member) (j := j) (node := node)
   let ψ := R.originalCCZForestPreparedOutsideGroup B hJobs member j node gates reports hSlots clear order
@@ -120,7 +121,16 @@ theorem originalCCZForestPreparedOutsideProduct_cipher
   change ((packetBankPadMatrix R.π (fun r => k (E ⟨g,r⟩))) *ᵥ ψ g) (fun r => (ambientPacketBasis q x).1 (E ⟨g,r⟩)) = _
   simp only [hKey,hWord]
   rcases g with (⟨i,a⟩|⟨i,n,a⟩)|a
-  · rw [packetBankPadMatrix_mulVec]
+  · let k (r : Fin 3) := pad (.inl (i,a.1.packet (member i) r))
+    let word (r : Fin 3) := (R.originalCCZReplayBlock B hJobs i).decoderPacketReport x (a.1.packet (member i) r)
+    have hValue : (fun (r : Fin 3) p => packetBit
+        (x (geom (.inl (i,a.1.packet (member i) r),finProdFinEquiv p)))) = word := by
+      funext r p
+      exact congrArg (fun z => packetBit (x z)) (hTree i _ _)
+    change ((packetBankPadMatrix R.π k) *ᵥ clear i a.1)
+      (fun r p => packetBit (x (geom (.inl (i,a.1.packet (member i) r),finProdFinEquiv p)))) =
+      originalPaddedChildColumn R.π k (clear i a.1) word
+    rw [hValue,packetBankPadMatrix_mulVec]
     rfl
   · let P := R.originalCCZReplayBlock B hJobs i
     let p (r : Fin a.kind.logicalWires) := P.originalPacketPad (.inr (n.1,a.nodePacket r)) B.keyDigits
@@ -128,10 +138,50 @@ theorem originalCCZForestPreparedOutsideProduct_cipher
     let clear := originalAuxRootBareColumn v (P.auxOriginalOrder gates reports B.keyDigits hSlots n.1 a) a
     have hk : (fun r : Fin a.kind.logicalWires => pad (.inl (i,.inr (n.1,a.nodePacket r)))) = p :=
       funext fun r => hAux i n.1 n.2.1 (a.nodePacket r)
-    change (packetBankPadMatrix R.π (fun r => pad (.inl (i,.inr (n.1,a.nodePacket r)))) *ᵥ clear) word =
+    have hValue : (fun (r : Fin a.kind.logicalWires) p =>
+        packetBit (x (geom (.inl (i,.inr (n.1,a.nodePacket r)),finProdFinEquiv p)))) = word := by
+      funext r p
+      exact congrArg (fun z => packetBit (x z)) (hTree i _ _)
+    change (packetBankPadMatrix R.π (fun r => pad (.inl (i,.inr (n.1,a.nodePacket r)))) *ᵥ clear)
+      (fun r p => packetBit (x (geom (.inl (i,.inr (n.1,a.nodePacket r)),finProdFinEquiv p)))) =
       P.auxRootColumn gates reports B.keyDigits hSlots n.1 a x
-    rw [hk,← hCode i]
+    rw [hValue,hk,← hCode i]
     exact (P.originalAuxRootColumn_packetPad gates reports B.keyDigits hSlots n.1 a x).symm
-  · exact originalTargetFreshClear_pad R.π order a _ _
+  · let p (r : originalTargetFreshRole a) := pad (.inr (originalTargetFreshGroupEquiv lam C ⟨a,r⟩))
+    let word (r : originalTargetFreshRole a) (p : Positions v) :=
+      packetBit (x (fresh (originalTargetFreshGroupEquiv lam C ⟨a,r⟩,finProdFinEquiv p)))
+    have hValue : (fun (r : originalTargetFreshRole a) p => packetBit
+        (x (geom (.inr (originalTargetFreshGroupEquiv lam C ⟨a,r⟩),finProdFinEquiv p)))) = word := by
+      funext r p
+      exact congrArg (fun z => packetBit (x z)) (hFresh _ _)
+    change (packetBankPadMatrix R.π p *ᵥ originalTargetFreshClear order a)
+      (fun r p => packetBit (x (geom (.inr (originalTargetFreshGroupEquiv lam C ⟨a,r⟩),finProdFinEquiv p)))) =
+      originalTargetFreshCipher R.π order a p word
+    rw [hValue]
+    exact originalTargetFreshClear_pad R.π order a p word
+
+theorem originalCCZForestPreparedOutsideProduct_cipher
+    (hRoster : B.roster = R.roster) (hPerm : B.perm = flatTrapPermutation R.π)
+    (member : R.Roots → CCZPublicMembers depth) (j : R.Roots) (node : CCZTreeNode depth)
+    (gates reports : ℕ) (hSlots : ∀ k : PreparationTreeKind, 6*k.resourceRows v ≤ gates ∧ 3*k.resourceRows v ≤ reports)
+    (clear : R.Clear) (order : TargetCCZIndex lam C → Fin 3 → Bool)
+    (fresh : TargetOriginalFreshPacket lam C × Fin (3*7^v) ↪ Fin ambient)
+    (hFresh : ∀ i : R.Roots, Disjoint (Set.range fresh) (Set.range (R.originalCCZReplayBlock B hJobs i).place))
+    (pad : R.OriginalCCZForestSlot lam C → Pad (Positions v))
+    (hAux : ∀ (i : R.Roots) n, n ∈ R.originalCCZTreeRest (R.literalForestNodeEquiv (j,node)).val i →
+      ∀ p : CCZNodeAuxPacket, pad (.inl (i,.inr (n,p))) =
+        (R.originalCCZReplayBlock B hJobs i).originalPacketPad (.inr (n,p)) B.keyDigits)
+    (x : Qubits ambient) :
+    let J := R.OriginalCCZForestOutside (lam := lam) (C := C) member j node
+    let geom := R.originalCCZForestPlace B hJobs hRoster fresh hFresh
+    let q := R.originalCCZForestPlaceOn geom J
+    let E := R.originalCCZForestOutsideGroupIndex (lam := lam) (C := C) member j node
+    let k r := pad (R.originalCCZForestOutsideGroupSlot (E.symm r))
+    let φ := R.originalCCZForestOutsideClearProduct member j node
+      (R.originalCCZForestPreparedOutsideGroup B hJobs member j node gates reports hSlots clear order)
+    (packetBankPadMatrix R.π k *ᵥ φ) (ambientPacketBasis q x).1 =
+      ∏ a, R.originalCCZForestOutsideCipherGroup B hJobs member j node gates reports hSlots clear order fresh pad x a :=
+  R.originalCCZForestPreparedOutsideProduct_cipher_at B hJobs hPerm member j node gates reports hSlots clear
+    order fresh (R.originalCCZForestPlace B hJobs hRoster fresh hFresh) (fun _ _ _ => rfl) (fun _ _ => rfl) pad hAux x
 
 end QSampVerif.TriorthogonalCCZ.NativeCCZRun
