@@ -3,6 +3,7 @@ import Theorems.Lem_QSampVerif_ProtocolNativeGraphFourSelectedPrefix
 import Theorems.Lem_QSampVerif_ProtocolLiteralFourDecorationPath
 import Theorems.Lem_QSampVerif_ProtocolOriginalFourSharedSuffix
 import Theorems.Lem_QSampVerif_ProtocolOriginalFourCommonPath
+import Theorems.Lem_QSampVerif_ProtocolNativeOriginalFourPublicDecoration
 
 set_option autoImplicit false
 set_option maxHeartbeats 1800000
@@ -136,6 +137,8 @@ def ProtocolNativeGraphFourAdmittedPadStarts
         ∀ q : Path P deco count,
           let original := adaptiveResourceHistory P next deco count q full
           (beforeCCZ.output (beforeCCZ.view x tape original)).isSome = true ∧
+          adaptivePathKraus P next deco count q full =
+            adaptivePathKraus P (F.originalRosterPublicDecorationNext (Vfy.msgBound x)) deco count q [] ∧
           ∃ W : OriginalCCZBoundaryRealization v d (Pprep lam C).n lam C Vfy x last gates reports 0 split tracks,
             ProtocolNativeGraphFourAdmittedBoundary (prior := prior) W bank retained tape reference boundary original
               F.targetAcceptedLayout π (FourRosterReplay.secrets tapes) F.slots c root
@@ -145,7 +148,7 @@ retained root and reconstruct the original admitted CCZ prefix. -/
 theorem protocolNativeGraphFour_admittedPadStarts
     {S : QFHEScheme} {b : ℕ} {front beforeCCZ prior Vfy : ClassicalVerifier} {Pprep : ℕ → TargetCircuit → Prover}
     {suffix setup offset config encodeSource geometry physicalBase bank retained context targetSeed : Str → Str}
-    {reveal ctx bounds send check fourSend fourCheck : Str → Str}
+    {reveal ctx bounds send check fourSend fourCheck terminalSend terminalCommand : Str → Str}
     {family : ℕ → TargetCircuit → PublicSource} {split : Fin 8 ≃ Fin 4 ⊕ Fin 4} {tracks : Fin 4 ≃ Bool × Fin 2}
     (hFront : ProtocolPreparationFrontSpec S b suffix front setup offset config encodeSource family)
     (hAuth : ProtocolAuthenticatedHandoffSpec S config geometry offset physicalBase bank)
@@ -155,9 +158,14 @@ theorem protocolNativeGraphFour_admittedPadStarts
     (hCB : ProtocolFourTypedCallbacks front ctx bounds fourSend fourCheck)
     (hState : ProtocolFourStageState front beforeCCZ reveal send check)
     (hRoute : ProtocolFourRosterRouteSpec beforeCCZ send fourSend check fourCheck)
+    (hTerminal : ProtocolFourTerminalCallbacks ctx bounds terminalSend terminalCommand)
+    (hTerminalRoute : ProtocolFourTerminalRoute beforeCCZ send terminalSend)
     (hCtx : ProtocolFourRosterContextSpec beforeCCZ offset bank ctx)
     (hSeed : TargetInitialFromViewSpec context targetSeed)
-    (lam : ℕ) (C : TargetCircuit) (P : Prover) (reference : Str) :
+    (lam : ℕ) (C : TargetCircuit) (P : Prover) (reference : Str)
+    (hBounds : bounds (commonInput lam C) = tup [unary (Pprep lam C).n,
+      unary (protocolFourGateSlots lam C),unary (protocolFourReportSlots lam C)])
+    (hGates : 2*(3*7^V lam C) ≤ protocolFourGateSlots lam C) :
     ProtocolNativeGraphFourAdmittedPadStarts (S := S) (b := b) (front := front) (beforeCCZ := beforeCCZ)
       (prior := prior) (Vfy := Vfy) (Pprep := Pprep) (suffix := suffix) (offset := offset) (physicalBase := physicalBase)
       (family := family) bank retained split tracks lam C P reference := by
@@ -226,16 +234,18 @@ theorem protocolNativeGraphFour_admittedPadStarts
     exact hCSS i y
   have hVerdicts := originalRosterLiteralVerdicts_of_sharedPath (front := front) (V := beforeCCZ)
     F P (pub c) x referencePast disclosed r css hPubLen (hRefLen.trans hDisclosure.symm) hDisclosure hLocalCSS hLocalPass
-  have hAccept := F.literalAcceptDecoration hCB hState hRoute lam C tape full hClock
-    (FourRosterReplay.original_rounds lam C) hFullGraph hFullContext hVerdicts
+  have hBefore : last ≤ prior.rounds x := hPrior ▸ Nat.le_add_right _ _
+  have hDecoration := protocolNativeOriginalFour_publicDecoration hCCZ hCB hState hRoute hTerminal hTerminalRoute
+    lam C P tape full F hClock (FourRosterReplay.original_rounds lam C) hBefore (hNext tape)
+    hFullGraph hFullContext hBounds hGates hVerdicts
   refine ⟨F,hTable,hKeys,?_⟩
   intro q original
-  let tail : Transcript := (adaptiveRecords P next deco count q full).map Prod.snd
-  have hTail : tail.length = count :=
-    (List.length_map Prod.snd).trans (adaptiveRecords_length P next deco count q full)
-  have hFull : original = full++tail := rfl
+  have hDecorationRow := hDecoration.1 q
+  have hFull := hDecorationRow.1
+  have hOperator := hDecorationRow.2.1
+  have hAdmitted := hDecorationRow.2.2
   have hOutput : beforeCCZ.output (beforeCCZ.view x tape original) = some [] :=
-    (congrArg (fun tr => beforeCCZ.output (beforeCCZ.view x tape tr)) hFull).trans (hAccept tail hTail)
+    (congrArg (fun tr => beforeCCZ.output (beforeCCZ.view x tape tr)) hFull).trans hAdmitted
   have hPassOriginal : (beforeCCZ.output (beforeCCZ.view x tape original)).isSome = true :=
     congrArg Option.isSome hOutput
   have hLength : original.length = last :=
@@ -272,7 +282,7 @@ theorem protocolNativeGraphFour_admittedPadStarts
   have hRead := detail.2.2.2.2.2.2.2.2.2.2.1
   have hTargetOrder := congrArg (fun B : TargetAcceptedLayout v d (Pprep lam C).n lam C => B.originalTargetCCZOrder) hWait
   have hSuffixW := (congrArg (List.drop boundary) hTape).trans hSuffix
-  refine ⟨hPassOriginal,W,hTape,hSuffixW,hRecord,hWait,hOrders,hPerm.symm,hTargetOrder,hSeed',hHorizon,hPad,?_⟩
+  refine ⟨hPassOriginal,hOperator,W,hTape,hSuffixW,hRecord,hWait,hOrders,hPerm.symm,hTargetOrder,hSeed',hHorizon,hPad,?_⟩
   intro tr hTr
   exact hTape.symm ▸ hRead tr (hRecord ▸ hTr)
 

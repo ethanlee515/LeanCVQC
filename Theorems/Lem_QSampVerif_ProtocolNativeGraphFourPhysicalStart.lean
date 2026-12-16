@@ -145,17 +145,21 @@ def ProtocolNativeGraphFourPhysicalStartSpec
         (pub c) start (beforeCCZ.msgBound x) (referencePast c) raw css).passes 0 N
           (fourOriginalRosterMeasuredEquiv width (measured c))
       let origin (c : CCZ lam C) (root : TargetOriginalFourRootPads v lam C) := w c (book.symm (root,measured c))
-      let original (c : CCZ lam C) (root : TargetOriginalFourRootPads v lam C) :=
+      let next (c : CCZ lam C) (root : TargetOriginalFourRootPads v lam C) (tr : Transcript) :=
+        (Vfy.next (Vfy.view x (origin c root).1 tr)).take (Vfy.msgBound x)
+      let preDecoration (c : CCZ lam C) (root : TargetOriginalFourRootPads v lam C) :=
         let seed := origin c root
-        let next (tr : Transcript) := (Vfy.next (Vfy.view x seed.1 tr)).take (Vfy.msgBound x)
-        let disclosed := adaptiveResourceHistory P next cut 1 a seed.2
-        let four := adaptiveResourceHistory P (pub c) start N raw disclosed
-        adaptiveResourceHistory P next deco count q four
+        let disclosed := adaptiveResourceHistory P (next c root) cut 1 a seed.2
+        adaptiveResourceHistory P (pub c) start N raw disclosed
+      let original (c : CCZ lam C) (root : TargetOriginalFourRootPads v lam C) :=
+        adaptiveResourceHistory P (next c root) deco count q (preDecoration c root)
       let record (key : CCZ lam C × TargetOriginalFourRootPads v lam C)
           (B : TargetAcceptedLayout v d (Pprep lam C).n lam C) :=
         let source := origin key.1 key.2
         B.MatchesFourData bits (physicalBase x).length sourceRounds π tapes
-          (protocolCCZRecordedKeys S Vfy lam C first source.1 source.2 setup)
+          (protocolCCZRecordedKeys S Vfy lam C first source.1 source.2 setup) ∧
+        adaptivePathKraus P (next key.1 key.2) deco count q (preDecoration key.1 key.2) =
+          adaptivePathKraus P ((B.fourReplay g r hSlots).originalRosterPublicDecorationNext (Vfy.msgBound x)) deco count q []
       (∀ c, accepts c) →
       ∃ (A : OriginalCCZBoundaryRealization v d (Pprep lam C).n lam C Vfy x last g r 0 split tracks)
         (L : OriginalCCZPhysicalBoundaryFamily A.run A.member 0 Vfy x last g r split tracks lam C),
@@ -190,12 +194,12 @@ theorem protocolNativeGraphFour_physicalStart
       (split := split) (tracks := tracks) lam C P reference w pub hSlots := by
   delta ProtocolNativeGraphFourPhysicalStartSpec
   intro x cut start jobs v d N g r deco count last first width pattern book tapes π setup sourceRounds bits targetOrder
-    hClock hNext css hCSS columns fault hClean disclosure a raw q measured referencePast accepts origin original record hAll
+    hClock hNext css hCSS columns fault hClean disclosure a raw q measured referencePast accepts origin next preDecoration original record hAll
   let starts (c : CCZ lam C) :=
     hStarts hClock hNext w pub hSelected css hCSS columns fault hClean disclosure a raw c (measured c) (hAll c)
   let zero : TargetOriginalFourRootPads v lam C := fun _ => 0
   obtain ⟨F₀,_,_,firstStart⟩ := starts (fun _ => 0) zero
-  obtain ⟨_,A,aMeta⟩ := firstStart q
+  obtain ⟨_,_,A,aMeta⟩ := firstStart q
   have hALayout := aMeta.layout_eq
   have hAPlace := congrArg (fun B : TargetAcceptedLayout v d (Pprep lam C).n lam C => B.place) hALayout
   have hALayoutPerm := congrArg (fun B : TargetAcceptedLayout v d (Pprep lam C).n lam C => B.perm) hALayout
@@ -217,12 +221,12 @@ theorem protocolNativeGraphFour_physicalStart
         W.run.orders = anchor.run.orders ∧ W.run.orders = FourRosterReplay.secrets W.layout.tapes ∧
         record key W.layout ∧ (beforeCCZ.output (beforeCCZ.view x W.tape W.prior)).isSome = true := by
     obtain ⟨F,_,_,row⟩ := starts key.1 key.2
-    obtain ⟨hPassed,W,m⟩ := row q
+    obtain ⟨hPassed,hOperator,W,m⟩ := row q
     have h := physicalStart_geometry anchor W F F₀ m hAnchorPlace hAnchorPerm hAnchorCode hAnchorOrders hClock
     have hLayout := m.layout_eq
     have hOrder := congrArg
       (fun L : TargetAcceptedLayout v d (Pprep lam C).n lam C => FourRosterReplay.secrets L.tapes) hLayout
-    have hMatches : record key F.targetAcceptedLayout := ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
+    have hMatches : record key F.targetAcceptedLayout := ⟨⟨rfl,rfl,rfl,rfl,rfl,rfl⟩,hOperator⟩
     have hRecord : record key W.layout := Eq.mpr (congrArg (record key) hLayout) hMatches
     have hAdmitted : (beforeCCZ.output (beforeCCZ.view x W.tape W.prior)).isSome = true := by
       rw [m.tape_eq,m.prior_eq]
