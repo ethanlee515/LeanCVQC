@@ -24,14 +24,18 @@ abbrev OriginalCCZForestSlot (lam : ℕ) (C : TargetCircuit) :=
 def originalCCZTreeRest (past : ℕ) (j : R.Roots) : List (CCZTreeNode depth) :=
   (cczTreeNodeOrder depth).drop (R.originalCCZTreePrefix past j).length
 
+private abbrev originalCCZForestSlotIsLive {I F : Type*} {depth : ℕ}
+    (member : I → CCZPublicMembers depth) (done future : I → List (CCZTreeNode depth)) :
+    (I × CCZTreePacket depth) ⊕ F → Prop
+  | .inl (j,a) => a ∈ originalCCZFrontierPackets (member j) (done j) (future j)
+  | .inr _ => True
+
 /-- At a genuine forest boundary all target-fresh packets remain
 unopened, while each CCZ interval contributes just its live triples
 and its future original auxiliary packets. -/
 noncomputable def originalCCZForestSlots (lam : ℕ) (C : TargetCircuit) (past : ℕ)
     (member : R.Roots → CCZPublicMembers depth) : Set (R.OriginalCCZForestSlot lam C) :=
-  {p | match p with
-    | .inl (j,a) => a ∈ originalCCZFrontierPackets (member j) (R.originalCCZTreePrefix past j) (R.originalCCZTreeRest past j)
-    | .inr _ => True}
+  originalCCZForestSlotIsLive member (R.originalCCZTreePrefix past) (R.originalCCZTreeRest past)
 
 def originalCCZForestNodeSlots (lam : ℕ) (C : TargetCircuit)
     (j : R.Roots) (node : CCZTreeNode depth) (member : CCZPublicMembers depth) :

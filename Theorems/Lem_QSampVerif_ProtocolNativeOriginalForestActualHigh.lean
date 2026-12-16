@@ -165,6 +165,18 @@ theorem OriginalForestActualFamily.highCell_eq_zero_of_short
   refine if_neg fun h => (Nat.not_le_of_gt hShort) ?_
   exact NativeCCZRun.originalCCZForestVisibleWidth_length (V lam C) P _ _ _ a common h.1
 
+/-- The stopped mass is the sum of the actual original selected high
+cells in the disclosure order used by the literal budget. -/
+theorem OriginalForestActualFamily.highRead_total :
+    (∑ y, (OriginalForestActualFamily.highRead spec member j node A Q common G clear fresh retired blank leaf y).re) =
+      ∑ m : Pick, ∑ a : Path P (clock (beforeCCZ := beforeCCZ) j node) Rounds,
+        ∑ q : Mask (V lam C), ∑ s : Syn (V lam C) × Syn (V lam C), ∑ d : OriginalDecoderPauliTape (V lam C), ∑ y,
+          (OriginalForestActualFamily.highCell spec member j node A Q common G clear fresh retired blank leaf a m q s d y).re := by
+  unfold OriginalForestActualFamily.highRead
+  simp only [Finset.sum_apply,Complex.re_sum]
+  simp_rw [Finset.sum_comm (s := (Finset.univ : Finset (Qubits (compiledTargetCircuit lam C).outW.length)))]
+  rw [Finset.sum_comm]
+
 end
 
 end QSampVerif.HNTest.NativeMeasurement
