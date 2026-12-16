@@ -153,6 +153,71 @@ def originalForestCoupledTerminal (p : Prefix beforeCCZ lam C P R.nodes) (o : Ou
   originalForestCoupledMean R (fun π a s =>
     originalForestCoupledKeyTerminal R hJobs hLength other place slots spec leaf initial fresh blank fallback H base weight family π a s p o)
 
+
+private theorem coupledMean_add (f g : Code (V lam C) → Control R → Target lam C → ℝ) :
+    originalForestCoupledMean R (fun π a s => f π a s + g π a s) =
+      originalForestCoupledMean R f + originalForestCoupledMean R g := by
+  simp only [originalForestCoupledMean, Finset.sum_add_distrib, mul_add]
+
+private theorem coupledMean_sum {ι : Type*} (t : Finset ι)
+    (f : ι → Code (V lam C) → Control R → Target lam C → ℝ) :
+    originalForestCoupledMean R (fun π a s => ∑ i ∈ t, f i π a s) =
+      ∑ i ∈ t, originalForestCoupledMean R (f i) := by
+  induction t using Finset.induction_on with
+  | empty => simp [originalForestCoupledMean]
+  | @insert i t hi ih => simp only [Finset.sum_insert hi, coupledMean_add, ih]
+
+variable (hStart : initial.prior.length = start beforeCCZ lam C)
+variable (hClock : start beforeCCZ lam C + R.horizon = prior.rounds (commonInput lam C))
+variable (hBase : ∀ π h, (R.withSecrets π R.orders R.orderLength).OriginalCCZForestClearInvariant leaf 0 (base π h))
+variable (hFallback : nativePlainMass fallback = 1)
+variable (hFresh : ∀ i : Roots R, Disjoint (Set.range fresh) (Set.range (R.rootAt i).layout.place))
+variable (hBlank : ∀ i : Roots R, SupportedAwayFrom (Set.range (R.rootAt i).layout.place) blank)
+variable (hRet : ∀ i : Roots R, (R.rootAt i).layout.TreeResidueSupported (initial.member i)
+  (R.originalCCZTreePrefix 0 i) (initial.retired i))
+
+include hStart hClock hBase hFallback hFresh hBlank hRet in
+private theorem coupledKeyRead_decompose (π : Code (V lam C)) (a : Control R) (s : Target lam C) (o : Output lam C) :
+    originalForestCoupledKeyRead R hJobs hLength other place slots spec leaf initial fresh blank fallback H base weight family π a s o =
+      (∑ k ∈ Finset.range R.nodes, ∑ p : Prefix beforeCCZ lam C P k,
+        originalForestCoupledKeyStopped R hJobs hLength other place slots spec leaf initial fresh blank fallback H base weight family π a s k p o) +
+      (∑ p : Prefix beforeCCZ lam C P R.nodes,
+        originalForestCoupledKeyTerminal R hJobs hLength other place slots spec leaf initial fresh blank fallback H base weight family π a s p o) := by
+  let T := originalForestCoupledRun R hJobs hLength other π a s
+  let I := originalForestCoupledInitial R hJobs hLength other initial π a s
+  have hFold := originalForestActualRead_decompose_family (R := T) spec leaf I (H π)
+    (family π a s) hStart hClock fresh blank (base π) fallback (hBase π) hFallback hFresh hBlank hRet (weight π) o
+  simp only [originalForestCoupledKeyRead,originalForestCoupledKeyStopped,originalForestCoupledKeyTerminal,
+    originalForestCoupledGuardedWeight,originalForestCoupledSource,ite_mul,zero_mul]
+  simp only [ite_mul,zero_mul] at hFold
+  exact hFold
+
+include hStart hClock hBase hFallback hFresh hBlank hRet in
+/-- The uniform private-key mean preserves the exact stopped and terminal
+decomposition of the original chronological native read. -/
+theorem originalForestCoupledRead_decompose (o : Output lam C) :
+    originalForestCoupledRead R hJobs hLength other place slots spec leaf initial fresh blank fallback H base weight family o =
+      (((∑ k ∈ Finset.range R.nodes, ∑ p : Prefix beforeCCZ lam C P k,
+        originalForestCoupledStopped R hJobs hLength other place slots spec leaf initial fresh blank fallback H base weight family k p o) +
+      (∑ p : Prefix beforeCCZ lam C P R.nodes,
+        originalForestCoupledTerminal R hJobs hLength other place slots spec leaf initial fresh blank fallback H base weight family p o)) : ℝ) := by
+  unfold originalForestCoupledRead
+  apply congrArg Complex.ofReal
+  let f k (p : Prefix beforeCCZ lam C P k) π a s :=
+    originalForestCoupledKeyStopped R hJobs hLength other place slots spec leaf initial fresh blank fallback H base weight family π a s k p o
+  let g (p : Prefix beforeCCZ lam C P R.nodes) π a s :=
+    originalForestCoupledKeyTerminal R hJobs hLength other place slots spec leaf initial fresh blank fallback H base weight family π a s p o
+  have hRead : (fun π a s =>
+      originalForestCoupledKeyRead R hJobs hLength other place slots spec leaf initial fresh blank fallback H base weight family π a s o) =
+      (fun π a s => (∑ k ∈ Finset.range R.nodes, ∑ p, f k p π a s) + ∑ p, g p π a s) := by
+    funext π a s
+    exact coupledKeyRead_decompose R hJobs hLength other place slots spec leaf initial fresh blank fallback H base weight family
+      hStart hClock hBase hFallback hFresh hBlank hRet π a s o
+  rw [hRead, coupledMean_add, coupledMean_sum, coupledMean_sum]
+  congr 1
+  refine Finset.sum_congr rfl fun k _ => ?_
+  exact coupledMean_sum R Finset.univ (f k)
+
 end
 
 end QSampVerif.HNTest.NativeMeasurement
