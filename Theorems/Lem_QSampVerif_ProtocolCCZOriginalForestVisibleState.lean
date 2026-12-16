@@ -2,6 +2,8 @@ import Theorems.Lem_QSampVerif_CCZNativeOriginalDependentFold
 import Theorems.Lem_QSampVerif_ProtocolCCZOriginalForestRefineInvariant
 import Theorems.Lem_QSampVerif_ProtocolCCZOriginalForestSurvivingPads
 import Theorems.Lem_QSampVerif_ProtocolCCZOriginalForestPublicChoice
+import Theorems.Lem_QSampVerif_ProtocolCCZOriginalForestPureChoice
+import Theorems.Lem_QSampVerif_ProtocolCCZOriginalForestMonotone
 
 set_option autoImplicit false
 set_option maxHeartbeats 1500000
@@ -116,6 +118,57 @@ theorem originalCCZForestVisibleStep_past
   unfold originalCCZForestVisibleStep
   rw [ha]
   exact (currentMember_past R state.member j t pick i node (hr.symm ▸ h)).symm
+
+/-- Each visible retirement preserves support on the exact already
+consumed packets of the original forest. -/
+theorem originalCCZForestVisibleStep_retired
+    (split : Fin 8 ≃ Fin 4 ⊕ Fin 4) (tracks : Fin 4 ≃ Bool × Fin 2)
+    (start gates reports cap : ℕ) (leaf : Leaf R) (k : ℕ) (hk : k < R.nodes)
+    (state : R.OriginalCCZForestVisibleState P) (cell : OriginalCCZVisibleCell v P start k)
+    (hRet : ∀ i : Roots R, (R.rootAt i).layout.TreeResidueSupported (state.member i)
+      (R.originalCCZTreePrefix k i) (state.retired i)) :
+    let next := originalCCZForestVisibleStep split tracks start gates reports cap leaf k hk state cell
+    ∀ i : Roots R, (R.rootAt i).layout.TreeResidueSupported (next.member i)
+      (R.originalCCZTreePrefix (k+1) i) (next.retired i) := by
+  intro next i
+  obtain ⟨raw,pick,q,s,d,a,l,b⟩ := cell
+  generalize ha : R.literalForestNodeEquiv.symm ⟨k,hk⟩ = address
+  obtain ⟨j,node⟩ := address
+  have hr : (R.literalForestNodeEquiv (j,node)).val = k :=
+    congrArg Fin.val ((congrArg R.literalForestNodeEquiv ha).symm.trans (R.literalForestNodeEquiv.apply_symm_apply _))
+  let member := currentMember R state.member j node pick
+  have hRet' (u : Roots R) : (R.rootAt u).layout.TreeResidueSupported (member u)
+      (R.originalCCZTreePrefix (R.literalForestNodeEquiv (j,node)).val u) (state.retired u) :=
+    R.originalCCZForestResidue_of_pastMembers _ state.member member (currentMember_past R state.member j node pick) u _
+      (hr.symm ▸ hRet u)
+  have hAt : next = originalCCZForestVisibleAt split tracks start gates reports cap leaf k (j,node)
+      state (raw,pick,q,s,d,a,l,b) :=
+    congrArg (fun address => originalCCZForestVisibleAt split tracks start gates reports cap leaf k address state
+      (raw,pick,q,s,d,a,l,b)) ha
+  rw [hAt]
+  dsimp only [originalCCZForestVisibleAt]
+  have hPrefix := congrArg (fun rank => R.originalCCZTreePrefix (rank+1) i) hr
+  rw [← hPrefix]
+  exact R.originalCCZForestRetiredUpdate_supported member j node (R.rootAt j).layout rfl split tracks state.retired _ hRet' i
+
+/-- A later visible cut only drops original live packet slots. -/
+theorem originalCCZForestVisibleStep_live_subset {lam : ℕ} {C : TargetCircuit}
+    (split : Fin 8 ≃ Fin 4 ⊕ Fin 4) (tracks : Fin 4 ≃ Bool × Fin 2)
+    (start gates reports cap : ℕ) (leaf : Leaf R) (k : ℕ) (hk : k < R.nodes)
+    (state : R.OriginalCCZForestVisibleState P) (cell : OriginalCCZVisibleCell v P start k) :
+    R.originalCCZForestSlots lam C (k+1) (originalCCZForestVisibleStep split tracks start gates reports cap leaf k hk state cell).member ⊆
+      R.originalCCZForestSlots lam C k state.member := by
+  obtain ⟨raw,pick,q,s,d,a,l,b⟩ := cell
+  generalize ha : R.literalForestNodeEquiv.symm ⟨k,hk⟩ = address
+  obtain ⟨j,node⟩ := address
+  have hr : (R.literalForestNodeEquiv (j,node)).val = k :=
+    congrArg Fin.val ((congrArg R.literalForestNodeEquiv ha).symm.trans (R.literalForestNodeEquiv.apply_symm_apply _))
+  let member := currentMember R state.member j node pick
+  have hSlots := R.originalCCZForestSlots_eq_of_pastMembers (lam := lam) (C := C) _ state.member member
+    (currentMember_past R state.member j node pick)
+  have hs := (R.originalCCZForestSlots_succ_subset (lam := lam) (C := C) member j node).trans hSlots.symm.subset
+  rw [hr] at hs
+  simpa only [originalCCZForestVisibleStep,ha,originalCCZForestVisibleAt,member] using hs
 
 end
 

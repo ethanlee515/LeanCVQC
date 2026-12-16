@@ -136,8 +136,9 @@ open QAlgorithms QAlgorithms.Complexity NativeFixedTranscript TrapCode CCZInject
 private bytes and the revealed private preparation keys. At the same
 physical carrier and clock they use exactly the same public messages
 and original raw replies. -/
-theorem originalCCZSelectedNodeFields_eq_of_place {v depth ambient : ℕ} {before after : List PreparationTreeKind}
-    (P Q : CCZGlobalPreparationLayout v depth ambient before after) (hPlace : P.place = Q.place)
+theorem originalCCZSelectedNodeFields_eq_of_place {v depth ambient : ℕ} {before after before' after' : List PreparationTreeKind}
+    (P : CCZGlobalPreparationLayout v depth ambient before after) (Q : CCZGlobalPreparationLayout v depth ambient before' after')
+    (hPlace : P.place = Q.place)
     (node : CCZTreeNode depth) (member : CCZPublicMembers depth)
     (split : Fin 8 ≃ Fin 4 ⊕ Fin 4) (tracks : Fin 4 ≃ Bool × Fin 2) (start gates reports cap : ℕ)
     (prover : Prover) (a : Path prover start cczDistillationNodeRounds) (left right : Transcript)

@@ -34,14 +34,15 @@ private theorem adaptive_congr_clock {P : Prover} {i j : ℕ} (h : i = j) {u : T
 /-- The selected original packet fields come from the literal command
 sequence on the shared placement. Only the length of the incoming
 public prefix enters these fields. -/
-theorem onNode_publicFields_eq_literal
+theorem onNode_publicFields_eq_common {before after : List PreparationTreeKind}
     (L : OriginalCCZPhysicalBoundaryFamily R member (rank R j node) V x start gates reports split tracks lam C)
     (geometry : L.HasGeometry)
+    (Q : CCZGlobalPreparationLayout v depth ambient before after) (hChart : Q.place = (R.rootAt j).layout.place)
     (raw : Path P (start+rank R j node*Rounds) Rounds)
     (p : R.originalCCZForestSlots lam C (rank R j node) member → Pad (Positions v))
     (prior : Transcript) (hPrior : prior.length = start+rank R j node*Rounds) :
     let clock := start+rank R j node*Rounds
-    let next := (R.rootAt j).layout.originalCCZSelectedNodeNext node (member j) split tracks clock gates reports (V.msgBound x)
+    let next := Q.originalCCZSelectedNodeNext node (member j) split tracks clock gates reports (V.msgBound x)
     (onNode R member j node L p raw).publicFields =
       NativePacketPathFields.adaptive P next clock Rounds raw prior := by
   intro clock next
@@ -57,14 +58,11 @@ theorem onNode_publicFields_eq_literal
     w.nativeLayout.place_eq_of_roster (A.run.rootAt (e j)).layout
       ((A.layout.originalCCZBlock_roster (A.jobs.symm.trans (A.run.rootAt (e j)).jobsEq)).trans
         (A.roster.trans (A.run.rootAt (e j)).rosterEq.symm))
-  have hPlace : w.nativeLayout.place = (R.rootAt j).layout.place :=
-    hRoot.trans ((geometry p).place j.val j.isLt (e j).isLt).symm
-  have hPos : (A.run.rootAt (e j)).before.length = (R.rootAt j).before.length :=
-    ((geometry p).otherRoot_beforeLength j).symm
-  have hJobs := (A.run.rootAt (e j)).jobsEq.symm.trans ((geometry p).jobs.symm.trans (R.rootAt j).jobsEq)
+  have hPlace : w.nativeLayout.place = Q.place :=
+    hRoot.trans (((geometry p).place j.val j.isLt (e j).isLt).symm.trans hChart.symm)
   have hMember : w.member w.root = member j := witnessMember_root R member j node L p
-  let command (i : ℕ) := (R.rootAt j).layout.originalCCZSelectedNodeNext node (member j) split tracks i gates reports (V.msgBound x)
-  have hF := w.nativeLayout.originalCCZSelectedNodeFields_eq_of_jobs (R.rootAt j).layout hJobs hPos hPlace
+  let command (i : ℕ) := Q.originalCCZSelectedNodeNext node (member j) split tracks i gates reports (V.msgBound x)
+  have hF := w.nativeLayout.originalCCZSelectedNodeFields_eq_of_place Q hPlace
     node (member j) split tracks w.clock gates reports (V.msgBound x) P w.raw w.prior prior
     (w.length.trans (hw.trans hPrior.symm))
   change w.publicFields = NativePacketPathFields.adaptive P (command clock) clock Rounds raw prior
@@ -76,6 +74,18 @@ theorem onNode_publicFields_eq_literal
     exact congrArg read (funext Nat.zero_add)
   rw [hZero,hMember]
   exact hF.trans (adaptive_congr_clock hw command hRaw)
+
+theorem onNode_publicFields_eq_literal
+    (L : OriginalCCZPhysicalBoundaryFamily R member (rank R j node) V x start gates reports split tracks lam C)
+    (geometry : L.HasGeometry)
+    (raw : Path P (start+rank R j node*Rounds) Rounds)
+    (p : R.originalCCZForestSlots lam C (rank R j node) member → Pad (Positions v))
+    (prior : Transcript) (hPrior : prior.length = start+rank R j node*Rounds) :
+    let clock := start+rank R j node*Rounds
+    let next := (R.rootAt j).layout.originalCCZSelectedNodeNext node (member j) split tracks clock gates reports (V.msgBound x)
+    (onNode R member j node L p raw).publicFields =
+      NativePacketPathFields.adaptive P next clock Rounds raw prior :=
+  onNode_publicFields_eq_common R member j node L geometry (R.rootAt j).layout rfl raw p prior hPrior
 
 end
 

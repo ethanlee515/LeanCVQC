@@ -96,6 +96,13 @@ structure OriginalForestPositiveNodeCell
   positive : ∀ p, NativeAcceptedOutputLinear.Positive (read p)
   zero_of_not_admitted : (¬ ∃ p s, Admit R member j node L a m p s) → ∀ p, read p = 0
 
+/-- A raw reply and disclosed member really occur on a compatible
+original occupied-pad assignment. -/
+def OriginalForestPositiveNodeCell.admitted {a : Path P (clock (beforeCCZ := beforeCCZ) R j node) Rounds} {m : Pick}
+    (_ : OriginalForestPositiveNodeCell (prior := prior) (bank := bank) (retained := retained) (offset := offset)
+      R member j node L place orders slots a m) : Prop :=
+  ∃ p s, Admit R member j node L a m p s
+
 private theorem selectedFamily_fromPad (m : Pick) (q : Pads R (currentMember R member j node m) (rank R j node)) :
     let B := selectedFamily R member j node L m
     let p := (selectedPadEquiv R member j node lam C m).symm q

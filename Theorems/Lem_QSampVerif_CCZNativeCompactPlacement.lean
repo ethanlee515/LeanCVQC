@@ -102,7 +102,7 @@ theorem place_eq_of_roster (Q : CCZGlobalPreparationLayout v depth ambient befor
 
 /-- Once the common packet addresses are known, the chronological
 physical command only depends on the public member selections. -/
-theorem roundEval_eq_of_place (Q : CCZGlobalPreparationLayout v depth ambient before after)
+theorem roundEval_eq_of_place {before' after' : List PreparationTreeKind} (Q : CCZGlobalPreparationLayout v depth ambient before' after')
     (h : P.place = Q.place) (split : Fin 8 ≃ Fin 4 ⊕ Fin 4) (tracks : Fin 4 ≃ Bool × Fin 2)
     (node : CCZTreeNode depth) (member : CCZPublicMembers depth) (k : Fin cczDistillationNodeRounds) :
     P.roundEval split tracks node member k = Q.roundEval split tracks node member k := by
