@@ -224,6 +224,89 @@ theorem OriginalGraphFourStartFactor.read_eq_actualRead
     (F.startFresh hDepth) (fun _ _ => 1) (F.startBlank hDepth)
   rw [hBase]
 
+/-- The actual read at ledger zero accepts the common public split
+state and its transcript for the subsequent steps. -/
+theorem OriginalGraphFourStartFactor.read_eq_actualRead_atStart
+    (spec : OriginalForestActualRuntime (Vfy := Vfy) (prior := prior) (Pprep := Pprep) (context := context) (seed := seed)
+      (bank := bank) (retained := retained) (offset := offset) (split := split) (tracks := tracks) (lam := lam) (C := C))
+    (hDepth : 0 < D lam C) (A : StartFamily F) (hFamily : A.family = F.pads)
+    (hFinal : Vfy.rounds (commonInput lam C) = prior.rounds (commonInput lam C)+(targetReadRounds lam C).length)
+    (state : F.boundary.run.OriginalCCZForestVisibleState P)
+    (initial : Option (OriginalForestActualFamily (Vfy := Vfy) (beforeCCZ := beforeCCZ) (prior := prior) (Pprep := Pprep)
+      (bank := bank) (retained := retained) (offset := offset) (split := split) (tracks := tracks)
+      F.boundary.run F.boundary.layout.place orders slots state.member 0))
+    (hMember : F.boundary.member = state.member) (hInitial : HEq (some A) initial)
+    (hOuter : state.operator = F.outer) (hRetired : state.retired = fun _ _ => 1)
+    (fresh : TargetOriginalFreshPacket lam C × Fin (3*7^V lam C) ↪ Fin (Pprep lam C).n)
+    (blank : QState (Pprep lam C).n) (H : Type)
+    (base : H → Fin (cczRootJobIndices F.boundary.run.jobs).length → MagicSource (D lam C) → RegisterBasis (V lam C) 3 → ℂ)
+    (fallback : RegisterBasis (V lam C) 3 → ℂ) (h : H)
+    (hFresh : fresh = F.startFresh hDepth) (hBlank : blank = F.startBlank hDepth) (hBase : base h = F.clear) :
+    F.read hDepth = originalForestActualRead (place := F.boundary.layout.place) (orders := orders) (slots := slots)
+      spec F.marked state initial fresh blank H base fallback 0 () h := by
+  calc
+    _ = originalForestActualReadOn (place := F.boundary.layout.place) (orders := orders) (slots := slots)
+        0 F.boundary.member (some A) F.outer F.clear (F.startFresh hDepth) (fun _ _ => 1) (F.startBlank hDepth) :=
+      F.read_eq_actualOn hDepth A hFamily hFinal
+    _ = _ := by
+      change _ = originalForestActualReadOn 0 state.member initial state.operator (base h) fresh state.retired blank
+      rw [hOuter,hRetired,hBase,hFresh,hBlank]
+      let Actual (member : Fin (cczRootJobIndices F.boundary.run.jobs).length → CCZPublicMembers (D lam C)) :=
+        OriginalForestActualFamily (Vfy := Vfy) (beforeCCZ := beforeCCZ) (prior := prior) (Pprep := Pprep)
+          (bank := bank) (retained := retained) (offset := offset) (split := split) (tracks := tracks)
+          F.boundary.run F.boundary.layout.place orders slots member 0
+      have hTransport (member) (hm : F.boundary.member = member) (B : Option (Actual member)) (hB : HEq (some A) B) :
+          originalForestActualReadOn 0 F.boundary.member (some A) F.outer F.clear
+            (F.startFresh hDepth) (fun _ _ => 1) (F.startBlank hDepth) =
+          originalForestActualReadOn 0 member B F.outer F.clear (F.startFresh hDepth) (fun _ _ => 1) (F.startBlank hDepth) := by
+        subst member
+        rw [eq_of_heq hB]
+      exact hTransport state.member hMember initial hInitial
+
+/-- The fresh wire embedding and blank outside ket are fixed by the
+common zero-boundary physical chart. -/
+theorem OriginalGraphFourStartFactor.startCharts_eq
+    (G : OriginalGraphFourStartFactor (Vfy := Vfy) (beforeCCZ := beforeCCZ) (prior := prior)
+      (Pprep := Pprep) (split := split) (tracks := tracks) lam C P bank retained offset orders slots)
+    (hDepth : 0 < D lam C) (hPlace : F.boundary.layout.place = G.boundary.layout.place)
+    (hGeometry : F.boundary.run.SuffixGeometryOn G.boundary.run 0) :
+    F.startFresh hDepth = G.startFresh hDepth ∧ F.startBlank hDepth = G.startBlank hDepth :=
+  ⟨F.boundary.startFreshPlacement_eq G.boundary hDepth hPlace hGeometry,
+    F.boundary.startBlank_eq G.boundary hDepth hPlace slots⟩
+
+/-- The all-live reference of the same actual zero-boundary placement. -/
+def OriginalGraphFourStartFactor.startReference (hDepth : 0 < D lam C) :
+    Matrix (Qubits (Pprep lam C).n) (Qubits (Pprep lam C).n) ℂ :=
+  let A := F.boundary
+  let R := A.run
+  let placed := R.targetOriginalCCZForestPlace A.layout A.jobs A.roster hDepth A.seed
+  let S := R.originalCCZForestSlots lam C 0 A.member
+  let chart := R.originalCCZForestPlaceOn placed S
+  let roles := @Fintype.card S (R.originalCCZForestSlotsFintype S)
+  let blank (z : AmbientPacketReference chart) : ℂ := if z = (fun _ => false) then 1 else 0
+  (liveReference (RegisterBasis (V lam C) roles) (amplitudeDensity blank)).submatrix
+    (ambientPacketBasis chart) (ambientPacketBasis chart)
+
+/-- The actual initial forest reference is the decorated Four anchor's
+reference on its original ambient wire chart. -/
+theorem OriginalGraphFourStartFactor.startReference_eq_anchor
+    {bits base sourceRounds : ℕ} {π : Equiv.Perm (Fin (3*7^V lam C))} {tapes keys : List Str}
+    (H : FourRosterReplay (V lam C) (D lam C) bits base (Pprep lam C).n sourceRounds
+      (protocolFourGateSlots lam C) (protocolFourReportSlots lam C) π (Jobs lam C) tapes keys)
+    (hDepth : 0 < D lam C) (hPlace : F.boundary.layout.place = H.originalWirePlacement) :
+    let L := H.originalRosterAfterFourCCZPlacement
+    F.startReference hDepth = L * nativePacketUniformReference (OriginalRosterAfterFourCCZWords (V lam C) (D lam C) (Jobs lam C)) * Lᴴ := by
+  intro L
+  let A := F.boundary
+  let R := A.run
+  let placed := R.targetOriginalCCZForestPlace A.layout A.jobs A.roster hDepth A.seed
+  let chart := R.originalCCZForestPlaceOn placed (R.originalCCZForestSlots lam C 0 A.member)
+  have hChart : Set.range chart = forestSelectedWires H.originalWirePlacement isPreparedLeaf := by
+    have hRange := R.targetOriginalCCZForestStart_range A.jobs A.member A.layout A.roster hDepth A.seed slots
+    change Set.range chart = forestSelectedWires A.layout.place isPreparedLeaf at hRange
+    exact hRange.trans (congrArg (fun p => forestSelectedWires p isPreparedLeaf) hPlace)
+  exact (H.originalRosterAfterFourCCZPlacement_frontierReference chart hChart).symm
+
 end
 
 end QSampVerif.HNTest.NativeMeasurement
