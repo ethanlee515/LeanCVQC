@@ -36,6 +36,153 @@ variable {Vfy beforeCCZ : ClassicalVerifier} {Pprep : ℕ → TargetCircuit → 
 variable {split : Fin 8 ≃ Fin 4 ⊕ Fin 4} {tracks : Fin 4 ≃ Bool × Fin 2}
 variable {lam past : ℕ} {C : TargetCircuit}
 
+/-- The physical target reader shared by every clean original terminal
+history at the same public chart and retained keys. -/
+def originalForestPublicTargetRead {ambient : ℕ} (P : Prover) (hOut : C.outW.Nodup)
+    (chart : TargetSelectedPhysicalInput (V lam C) lam C ambient)
+    (G : Matrix (Qubits P.n) (targetChronologicalBasis (V lam C) lam C Unit hOut split tracks 0) ℂ)
+    (start cap : ℕ) (common : Transcript) (k : TargetPhysicalSecrets (V lam C) lam C)
+    (scale : ℂ) (z : Qubits C.outW.length) : ℂ :=
+  let count := (targetReadRounds lam C).length
+  let next (o : Selectors lam C) (tr : Transcript) :=
+    (chart.command split tracks o (protocolFourGateSlots lam C) (protocolFourReportSlots lam C) (tr.length-start)).take cap
+  let gate : TargetStrictGateTape lam C := (fun _ => default,fun _ => default)
+  let record := gate.withOutput (fun _ => false)
+  let column := k.2.2.initialCipherColumn hOut k.1 split tracks (record.padRefinement k.2.1) 1 (fun _ : Unit => 1)
+  if ∀ j < count, targetReadPadWidth (V lam C) lam C j ≤ min cap (nativePacketProverStep P (start+j)).outW.length then
+    targetPhysicalRetainedReadout hOut split tracks P cap start common next k.1 k.2.1 k.2.2
+      (fun _ => scale • amplitudeDensity (G *ᵥ column)) z
+  else 0
+
+/-- The independent terminal key law carries any inherited weight in
+the unit interval and charges the literal target's first-high mass. -/
+theorem originalForestPublicTargetRead_decompose {ambient : ℕ} (P : Prover) (hOut : C.outW.Nodup)
+    (chart : TargetSelectedPhysicalInput (V lam C) lam C ambient)
+    (G : Matrix (Qubits P.n) (targetChronologicalBasis (V lam C) lam C Unit hOut split tracks 0) ℂ)
+    (start cap : ℕ) (common : Transcript) (aux : Fin (compiledTargetWord lam C).length → UseAuxiliaryPads (Pad (Positions (V lam C))))
+    (hCount : 0 < (targetReadRounds lam C).length)
+    (weight : Selectors lam C → Equiv.Perm (Positions (V lam C)) → ℝ)
+    (hPos : ∀ o π, 0 ≤ weight o π) (hUnit : ∀ o π, weight o π ≤ 1) :
+    let S := TargetPhysicalSecrets (V lam C) lam C
+    let budget := refMass (nativePacketUniformReference (targetChronologicalBasis (V lam C) lam C Unit hOut split tracks 0)) G
+    let average (z : Qubits C.outW.length) := ∑ k : S, (Fintype.card S : ℝ)⁻¹ *
+      (originalForestPublicTargetRead P hOut chart G start cap common k (weight k.2.1 k.1) z).re
+    ∃ q : ℝ, 0 ≤ q ∧ ∃ high : Qubits C.outW.length → ℝ,
+      (∀ z, 0 ≤ high z ∧ average z = q * compiledTargetLaw lam C (some (List.ofFn z)) + high z) ∧
+      (∑ z, high z) ≤ (2/3 : ℝ)^(3^V lam C)*budget := by
+  intro S budget average
+  let count := (targetReadRounds lam C).length
+  let widths := ∀ j < count, targetReadPadWidth (V lam C) lam C j ≤ min cap (nativePacketProverStep P (start+j)).outW.length
+  by_cases hWidths : widths
+  · let next (o : Selectors lam C) (tr : Transcript) :=
+      (chart.command split tracks o (protocolFourGateSlots lam C) (protocolFourReportSlots lam C) (tr.length-start)).take cap
+    let gate : TargetStrictGateTape lam C := (fun _ => default,fun _ => default)
+    let record := gate.withOutput (fun _ => false)
+    let key (k : S) := k.2.2.initialCipherColumn hOut k.1 split tracks (record.padRefinement k.2.1) 1 (fun _ : Unit => 1)
+    have hRead (k : S) (z : Qubits C.outW.length) :
+        originalForestPublicTargetRead P hOut chart G start cap common k (weight k.2.1 k.1) z =
+        targetPhysicalRetainedReadout hOut split tracks P cap start common next k.1 k.2.1 k.2.2
+          (fun _ => (weight k.2.1 k.1 : ℂ) • amplitudeDensity (G *ᵥ key k)) z := if_pos hWidths
+    have hBudget : (Fintype.card (Selectors lam C) : ℝ)⁻¹ * ∑ _ : Selectors lam C, budget = budget := by
+      have hn : (Fintype.card (Selectors lam C) : ℝ) ≠ 0 := by positivity
+      rw [Finset.sum_const,Finset.card_univ,nsmul_eq_mul,← mul_assoc,inv_mul_cancel₀ hn,one_mul]
+    have hLen : start+count ≤ P.steps.length := targetNativeReadClock_complete_of_reportWidth P start cap hCount hWidths
+    obtain ⟨q,hq,high,hHigh,hBound⟩ := targetPhysicalRetainedReadout_weightedOrderCleanMass hOut split tracks P cap start
+      common next hLen (fun _ => G) aux record budget hBudget.le weight hPos hUnit
+    refine ⟨q,hq,high,fun z => ⟨(hHigh z).1,?_⟩,hBound⟩
+    exact (Finset.sum_congr rfl (fun k _ => congrArg (fun w : ℂ => (Fintype.card S : ℝ)⁻¹ * w.re) (hRead k z))).trans (hHigh z).2
+  · have hRead (k : S) (z : Qubits C.outW.length) :
+        originalForestPublicTargetRead P hOut chart G start cap common k (weight k.2.1 k.1) z = 0 := if_neg hWidths
+    have hBudget : 0 ≤ budget :=
+      (RCLike.nonneg_iff.mp ((nativePacketUniformReference_posSemidef _).mul_mul_conjTranspose_same G).trace_nonneg).1
+    refine ⟨0,le_rfl,fun _ => 0,fun z => ⟨le_rfl,?_⟩,?_⟩
+    · simp only [average,hRead,Complex.zero_re,mul_zero,Finset.sum_const_zero,zero_mul,add_zero]
+    · simpa only [Finset.sum_const_zero] using mul_nonneg (by positivity : 0 ≤ (2/3 : ℝ)^(3^V lam C)) hBudget
+
+/-- Each admitted terminal pad reader on a clean original forest
+agrees with the same public physical target row at its code and target
+order, including the zero read when a literal reply width is missing. -/
+theorem protocolNativeOriginalForestOrderWeightedTarget_read_eq
+    {prior : ClassicalVerifier} {bank context seed retained offset : Str → Str}
+    (P : Prover) (hOut : C.outW.Nodup) (hContext : TargetFrontContextSpec prior.rounds bank context)
+    (hSeed : TargetInitialFromViewSpec context seed)
+    (hRuntime : ProtocolNativeLiteralTargetRuntime Vfy prior Pprep offset bank retained context seed split tracks)
+    (R : NativeCCZRun (V lam C) (D lam C) (Pprep lam C).n) (hJobs : R.jobs = Jobs lam C)
+    (member : Roots R → CCZPublicMembers (D lam C)) (hDepth : 0 < D lam C) (slots : Slots lam C)
+    (place : PreparedRosterAddress (V lam C) (D lam C) (Jobs lam C) ↪ Fin (Pprep lam C).n)
+    (chart : TargetSelectedPhysicalInput (V lam C) lam C (Pprep lam C).n)
+    (K : Matrix (Qubits P.n) (Qubits (Pprep lam C).n) ℂ) (χ : QState (Pprep lam C).n)
+    (common : Transcript) (hCommon : common.length = prior.rounds (commonInput lam C))
+    (hOffset : offset (commonInput lam C) = unary (offset (commonInput lam C)).length)
+    (k : TargetPhysicalSecrets (V lam C) lam C)
+    (L : OriginalCCZPhysicalBoundaryFamily R member R.nodes Vfy (commonInput lam C) (beforeCCZ.rounds (commonInput lam C))
+      (protocolFourGateSlots lam C) (protocolFourReportSlots lam C) split tracks lam C) :
+    let x := commonInput lam C
+    let start := prior.rounds x
+    let cap := Vfy.msgBound x
+    let count := (targetReadRounds lam C).length
+    let p := (R.targetOriginalCCZForestTerminalPadEquiv hJobs hDepth member).symm k.2.2
+    let A := L.witness p
+    let fresh := L.fresh p
+    let orders (i : TargetCCZIndex lam C) (a : Fin 3) := k.2.1 (i,a)
+    let data := ProtocolOriginalForestTargetData prior bank retained offset place orders slots A fresh
+    let G := K * targetOriginalInitialPlacement chart hOut split tracks (targetOriginalAmbientExterior chart χ)
+    data → A.run.π = k.1 → A.layout.selectedPhysicalInput A.run A.jobs hDepth A.seed = chart →
+    ∀ F : OriginalForestCleanPreparedState A hDepth, F.exterior = χ →
+    ∀ (scale : ℂ) (z : Qubits C.outW.length),
+      nativeAcceptedOutput P A.next (fun tr => Vfy.output (Vfy.view x A.tape tr)) start count A.prior
+          (scale • amplitudeDensity (K *ᵥ F.ket slots fresh)) (List.ofFn z) =
+        originalForestPublicTargetRead P hOut chart G start cap common k scale z := by
+  intro x start cap count p A fresh orders data G hData hCode hChart F hExterior scale z
+  let next (o : Selectors lam C) (tr : Transcript) :=
+    (chart.command split tracks o (protocolFourGateSlots lam C) (protocolFourReportSlots lam C) (tr.length-start)).take cap
+  let gate : TargetStrictGateTape lam C := (fun _ => default,fun _ => default)
+  let record := gate.withOutput (fun _ => false)
+  let column := k.2.2.initialCipherColumn hOut k.1 split tracks (record.padRefinement k.2.1) 1 (fun _ : Unit => 1)
+  let oldChart := A.layout.selectedPhysicalInput A.run A.jobs hDepth A.seed
+  have hLast : R.nodes = A.run.nodes := congrArg
+    (fun jobs => (cczRootJobIndices jobs).length*cczDistillationNodes (D lam C)) (hJobs.trans A.jobs.symm)
+  obtain ⟨hLength,initial,hKeys,hView,hKet⟩ :=
+    protocolOriginalForestTargetData_terminalRow hOut hContext hSeed place orders slots A fresh hData hLast hDepth
+  let oldKey := A.layout.selectedPadInput A.run A.jobs hDepth A.seed initial
+  have hPads : oldKey = k.2.2 :=
+    (OriginalCCZPhysicalBoundaryFamily.selectedPadInput_eq_of_terminal R member L hDepth slots
+      p initial hData.fresh_eq hKeys).trans ((R.targetOriginalCCZForestTerminalPadEquiv hJobs hDepth member).apply_symm_apply _)
+  let oldOuter := K * targetOriginalInitialPlacement oldChart hOut split tracks (targetOriginalAmbientExterior oldChart F.exterior)
+  let Θ (π : Equiv.Perm (Positions (V lam C))) (key : TargetPhysicalPadInput (V lam C) lam C) :=
+    key.initialCipherColumn hOut π split tracks (record.padRefinement k.2.1) 1 (fun _ : Unit => 1)
+  have hDensity : amplitudeDensity (K *ᵥ F.ket slots fresh) = amplitudeDensity (oldOuter *ᵥ Θ A.run.π oldKey) :=
+    (hKet F.fault F.clear F.low F.clean F.retired F.blank F.retiredSupport F.blankSupport record P.n K).1
+  have hOuter : oldOuter = G := by
+    change K * targetOriginalInitialPlacement oldChart hOut split tracks (targetOriginalAmbientExterior oldChart F.exterior) = _
+    rw [show oldChart = chart from hChart,hExterior]
+  let ρ := scale • amplitudeDensity (K *ᵥ F.ket slots fresh)
+  have hρ : ρ = scale • amplitudeDensity (G *ᵥ column) := congrArg (scale • ·)
+    (hDensity.trans (congrArg₂ (fun M u => amplitudeDensity (M *ᵥ u)) hOuter (congrArg₂ Θ hCode hPads)))
+  have hAccept := protocolNativeLiteralTargetReadout_physicalRetained Vfy beforeCCZ prior Pprep hContext hSeed split tracks hRuntime
+    lam C hOut A.tape A.prior P ρ A.layout A.run A.jobs hDepth A.seed initial hData.view.perm A.roster hLength hOffset hView z
+  let actualOrder (i : TargetCCZIndex lam C × Fin 3) := targetCCZSecretOrder (targetInstructionRosterBase lam C i.1.val.val)
+    (protocolDistillationOrderTable lam C (offset x).length A.tape) i.2
+  have hOrder : actualOrder = k.2.1 := funext fun i => congrFun (hData.orders_eq i.1) i.2
+  let width := ∀ j < count, targetReadPadWidth (V lam C) lam C j ≤ min cap (nativePacketProverStep P (start+j)).outW.length
+  change _ = (if width then targetPhysicalRetainedReadout hOut split tracks P cap start common next k.1 k.2.1 k.2.2
+    (fun _ => scale • amplitudeDensity (G *ᵥ column)) z else 0)
+  change _ = (if width then targetPhysicalRetainedReadout hOut split tracks P cap start A.prior
+      (fun s tr => (oldChart.command split tracks s (protocolFourGateSlots lam C) (protocolFourReportSlots lam C)
+        (tr.length-start)).take cap) A.run.π actualOrder oldKey (fun _ => ρ) z else 0) at hAccept
+  by_cases hWidth : width
+  · have hSame : A.prior.length = common.length := hLength.trans hCommon.symm
+    let command (s : Selectors lam C) (len : ℕ) :=
+      (chart.command split tracks s (protocolFourGateSlots lam C) (protocolFourReportSlots lam C) (len-start)).take cap
+    have hPast := targetPhysicalRetainedReadout_prefix_eq_of_length hOut split tracks P cap start A.prior common
+      hSame command k.1 k.2.1 k.2.2
+    rw [if_pos hWidth,show oldChart = chart from hChart,hCode,hOrder,hPads] at hAccept
+    rw [if_pos hWidth]
+    exact hAccept.trans ((congrArg (fun f => f (fun _ => ρ) z) hPast).trans (congrArg
+      (fun input => targetPhysicalRetainedReadout hOut split tracks P cap start common next k.1 k.2.1 k.2.2 (fun _ => input) z) hρ))
+  · rw [if_neg hWidth] at hAccept ⊢
+    exact hAccept
+
 /-- On a fixed visible clean-forest cell, the exact independent
 original code, target order, and terminal pad average has the literal
 clean target law and its quantitative first-high exception. The original
