@@ -168,7 +168,7 @@ def ProtocolNativeGraphFourPhysicalStartSpec
           W.tape = (origin key.1 key.2).1 ∧ W.prior = original key.1 key.2 ∧
           W.tape.drop first = reference.drop first ∧
           ProtocolOriginalForestTargetData prior bank retained offset A.layout.place targetOrder hSlots W (L.fresh p) ∧
-          record key W.layout
+          record key W.layout ∧ (beforeCCZ.output (beforeCCZ.view x W.tape W.prior)).isSome = true
 
 /-- A passing strict original Four row supplies the entire physical
 pad family for the original CCZ fold. -/
@@ -214,19 +214,23 @@ theorem protocolNativeGraphFour_physicalStart
         W.tape.drop first = reference.drop first ∧ anchor.run.SuffixGeometryEq W.run ∧ W.layout.place = anchor.layout.place ∧
         last+W.run.horizon = prior.rounds x ∧ ProtocolOriginalForestTargetView prior bank retained W ∧
         W.layout.originalTargetCCZOrder = targetOrder ∧
-        W.run.orders = anchor.run.orders ∧ W.run.orders = FourRosterReplay.secrets W.layout.tapes ∧ record key W.layout := by
+        W.run.orders = anchor.run.orders ∧ W.run.orders = FourRosterReplay.secrets W.layout.tapes ∧
+        record key W.layout ∧ (beforeCCZ.output (beforeCCZ.view x W.tape W.prior)).isSome = true := by
     obtain ⟨F,_,_,row⟩ := starts key.1 key.2
-    obtain ⟨_,W,m⟩ := row q
+    obtain ⟨hPassed,W,m⟩ := row q
     have h := physicalStart_geometry anchor W F F₀ m hAnchorPlace hAnchorPerm hAnchorCode hAnchorOrders hClock
     have hLayout := m.layout_eq
     have hOrder := congrArg
       (fun L : TargetAcceptedLayout v d (Pprep lam C).n lam C => FourRosterReplay.secrets L.tapes) hLayout
     have hMatches : record key F.targetAcceptedLayout := ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
     have hRecord : record key W.layout := Eq.mpr (congrArg (record key) hLayout) hMatches
+    have hAdmitted : (beforeCCZ.output (beforeCCZ.view x W.tape W.prior)).isSome = true := by
+      rw [m.tape_eq,m.prior_eq]
+      exact hPassed
     exact ⟨W,m.initial_eq,m.pads_eq,m.tape_eq,m.prior_eq,m.private_suffix,h.1,h.2.1,h.2.2.1,h.2.2.2,
-      m.target_orders_eq,m.orders_eq.trans hAnchorOrders.symm,m.orders_eq.trans hOrder.symm,hRecord⟩
+      m.target_orders_eq,m.orders_eq.trans hAnchorOrders.symm,m.orders_eq.trans hOrder.symm,hRecord,hAdmitted⟩
   exact ⟨A,originalGraphFourPhysicalFamily_of_actual reference hSlots A (fun p => (origin p.1 p.2).1)
-    (fun p => original p.1 p.2) (fun p W => record p W.layout)
+    (fun p => original p.1 p.2) (fun p W => record p W.layout ∧ (beforeCCZ.output (beforeCCZ.view x W.tape W.prior)).isSome = true)
     (entry A hAPlace hAPerm aMeta.permutation_eq aMeta.orders_eq)⟩
 
 end

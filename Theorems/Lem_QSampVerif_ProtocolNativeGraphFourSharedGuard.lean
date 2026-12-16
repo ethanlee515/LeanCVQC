@@ -120,6 +120,41 @@ theorem ProtocolNativeGraphFourSelectedPrefixes.readPath_eq
   exact originalRosterReadPath_eq_of_length (v := V lam C) (d := D lam C) (jobs := jobs)
     P (pub c) (pub k) start (beforeCCZ.msgBound x) (past c l) (past k m) r css hHist (originalFour_publicPolicy hSelected c k)
 
+/-- The passing measured Four representatives exist simultaneously
+at every unopened CCZ word for the same original raw row. -/
+def ProtocolNativeGraphFourSharedAcceptance (front beforeCCZ : ClassicalVerifier)
+    (lam : ℕ) (C : TargetCircuit) (P : Prover)
+    (w : CCZ lam C → Leaves lam C → Str × Transcript) (pub : CCZ lam C → Transcript → Str) : Prop :=
+  let x := commonInput lam C
+  let cut := front.rounds x
+  let start := cut+1
+  let jobs := Jobs lam C
+  let d := D lam C
+  let width := originalRosterWidth jobs (V lam C)
+  let N := Cuts jobs d
+  ∀ (css : ∀ i : FourJobs jobs, AddSubgroup (Word (width i)))
+    (disclosure : Str) (a : Path P cut 1) (raw : Path P start N),
+    let pass (c : CCZ lam C) :=
+      let past := adaptiveResourceHistory P (fun _ => disclosure) cut 1 a (w c (fun _ _ => 0)).2
+      let path := originalRosterReadPath P (pub c) start (beforeCCZ.msgBound x) past raw css
+      ∃ measured, path.passes 0 N (fourOriginalRosterMeasuredEquiv width measured)
+    (∀ c, pass c) ∨ (∀ c, ¬ pass c)
+
+theorem ProtocolNativeGraphFourSharedReadPaths.sharedAcceptance
+    {front beforeCCZ : ClassicalVerifier} {lam : ℕ} {C : TargetCircuit} {P : Prover}
+    {w : CCZ lam C → Leaves lam C → Str × Transcript} {pub : CCZ lam C → Transcript → Str}
+    (h : ProtocolNativeGraphFourSharedReadPaths front beforeCCZ lam C P w pub) :
+    ProtocolNativeGraphFourSharedAcceptance front beforeCCZ lam C P w pub := by
+  delta ProtocolNativeGraphFourSharedAcceptance
+  intro x cut start jobs d width N css disclosure a raw pass
+  let zero : CCZ lam C := fun _ => 0
+  have atZero (c : CCZ lam C) : pass c = pass zero := by
+    have eq := h css disclosure a raw c zero (fun _ _ => 0) (fun _ _ => 0)
+    exact congrArg (fun path => ∃ measured, path.passes 0 N (fourOriginalRosterMeasuredEquiv width measured)) eq
+  by_cases ok : pass zero
+  · exact Or.inl (fun c => Eq.mpr (atZero c) ok)
+  · exact Or.inr (fun c hc => ok (Eq.mp (atZero c) hc))
+
 end
 
 end QSampVerif.HNTest.NativeMeasurement
