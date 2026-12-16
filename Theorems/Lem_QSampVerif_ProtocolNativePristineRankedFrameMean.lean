@@ -80,7 +80,8 @@ theorem protocolNativePristineRankedProfileRawReader_frameMeans {S : QFHEScheme}
       d • ∑ r : Roster lam C, if admitted r then single r bg full outside raw outTags unchecked tail s tags else 0
     have hReader : complete = average := by
       funext bg full outside raw outTags unchecked tail s tags
-      unfold complete protocolNativePristineRankedProfileRawReader average
+      dsimp only [complete,average]
+      delta protocolNativePristineRankedProfileRawReader
       apply congrArg (d • ·)
       refine Finset.sum_congr rfl fun r _ => ?_
       by_cases h : admitted r
@@ -88,7 +89,9 @@ theorem protocolNativePristineRankedProfileRawReader_frameMeans {S : QFHEScheme}
       · rw [if_neg h]
     have hDistribute : value average = d • ∑ r : Roster lam C, if admitted r then value (single r) else 0 := by
       rcases cell with ⟨bg,full,outside,raw,outTags,unchecked,tail,s,tags⟩
-      simp only [value,average,NativeSourcePristineGraphRawCell.eval]
+      dsimp only [value,average]
+      delta NativeSourcePristineGraphRawCell.eval
+      rfl
     exact (congrArg value hReader).trans hDistribute
   have hAction (x : Qubits width → ℂ) : (Fintype.card (Roster lam C) : ℂ)⁻¹ • x =
       (Fintype.card (Roster lam C) : ℝ)⁻¹ • x := by
