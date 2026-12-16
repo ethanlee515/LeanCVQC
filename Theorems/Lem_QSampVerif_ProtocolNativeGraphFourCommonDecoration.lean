@@ -174,10 +174,16 @@ def ProtocolNativeGraphFourCommonDecorationAverageSpec
         protocolNativeRetainedFourOutput Vfy lam C P last W.tape W.prior (amplitudeDensity (G' q *ᵥ ψ))
       (∀ q, G' q = (adaptivePathKraus P (anchor.originalRosterPublicDecorationNext (Vfy.msgBound x)) deco count q [] *
         anchor.originalRosterAfterFourCCZOuter (aux *ᵥ η) G).submatrix id anchor.originalRosterAfterFourCCZDecoration) ∧
+      (∀ q, (A q).layout.place = anchor.originalWirePlacement ∧
+        (A q).seed = NativeCCZKeyState.initial (Pprep lam C).n (A q).run.nodes ∧
+        (A q).layout.perm = flatTrapPermutation (A q).run.π ∧ flatTrapPermutation (A q).run.π = π ∧
+        (A q).run.orders = FourRosterReplay.secrets tapes ∧ (A q).tape.drop first = reference.drop first) ∧
       (∀ q (p : (A q).run.originalCCZForestSlots lam C 0 (A q).member → Pad (Positions v)),
         let W := (L q).witness p
         (A q).run.SuffixGeometryEq W.run ∧
-          ProtocolOriginalForestTargetData prior bank retained offset (A q).layout.place targetOrder slots W ((L q).fresh p)) ∧
+          ProtocolOriginalForestTargetData prior bank retained offset (A q).layout.place targetOrder slots W ((L q).fresh p) ∧
+          W.tape.drop first = reference.drop first ∧ W.run.orders = FourRosterReplay.secrets tapes ∧
+          ∃ keys : List Str, W.layout.MatchesFourData bits (physicalBase x).length sourceRounds π tapes keys) ∧
       (∀ q, (A q).run.OriginalCCZForestClearInvariant (marked q) 0 (clear q) ∧ 0 ≤ fourWeight * forestWeight q) ∧
       (fourWeight : ℂ) • ((Fintype.card (CCZ lam C) : ℂ)⁻¹ •
         ∑ c, (Fintype.card (TargetOriginalFourRootPads v lam C) : ℂ)⁻¹ • ∑ root, kept c root) =
@@ -227,8 +233,10 @@ theorem protocolNativeGraphFour_commonDecorationAverage
     hStart hClock hNext css hCSS columns fault hClean disclosure a raw q measured (fun c => (hAll c).choose_spec)
   let A (q : Path P deco count) := (hStarts q).choose
   let L (q : Path P deco count) := (hStarts q).choose_spec.choose
-  have hGeometry (q : Path P deco count) := (hStarts q).choose_spec.choose_spec.1
-  have hRows (q : Path P deco count) := (hStarts q).choose_spec.choose_spec.2.2
+  have hAnchor (q : Path P deco count) := (hStarts q).choose_spec.choose_spec
+  have hGeometry (q : Path P deco count) := (hAnchor q).2.2.2.2.2.2.1
+  have hOrders (q : Path P deco count) := (hAnchor q).2.2.2.2.2.2.2.1
+  have hRows (q : Path P deco count) := (hAnchor q).2.2.2.2.2.2.2.2
   have hPasses (c : CCZ lam C) (root : TargetOriginalFourRootPads v lam C) :=
     (hPassing hPrior hTarget hFrontPass hPriorPass observe w pub disclosure hLiteral css s hFrame
       columns η aux c a raw root G).2 (hAll c)
@@ -329,10 +337,17 @@ theorem protocolNativeGraphFour_commonDecorationAverage
   have hAverage := protocolNativeGraphFour_physicalAverage (prior := prior) (bank := bank) (retained := retained)
     (offset := offset) (bits := bits) (base := (physicalBase x).length) (sourceRounds := sourceRounds)
     (π := π) (tapes := tapes) P A L hSeed hDepth slots columns fault targetOrder G' kept read hKept hClean hPhysical
-  refine ⟨A,L,G',keys (fun _ => 0) zero,H,fun _ => rfl,?_,
+  refine ⟨A,L,G',keys (fun _ => 0) zero,H,fun _ => rfl,?_,?_,
     fun q => ⟨(hAverage.1 q).1,mul_nonneg hFourWeight (hAverage.1 q).2⟩,?_⟩
+  · intro q
+    let h := hAnchor q
+    let F₀ := h.1.choose_spec.choose
+    have hPlace : (A q).layout.place = F₀.originalWirePlacement := h.1.choose_spec.choose_spec.2
+    exact ⟨hPlace.trans (samePlacement F₀ H),h.2.1,h.2.2.1,h.2.2.2.1,h.2.2.2.2.1,h.2.2.2.2.2.1⟩
   · intro q p W
-    exact ⟨hGeometry q p,(hRows q p).2.2.2.1⟩
+    let h := hRows q p
+    have hOrder := (hOrders q p).1.trans (hAnchor q).2.2.2.2.1
+    exact ⟨hGeometry q p,h.2.2.2.1,h.2.2.1,hOrder,⟨_,h.2.2.2.2.1.1⟩⟩
   · rw [hAverage.2,Finset.smul_sum]
     refine Finset.sum_congr rfl fun q _ => ?_
     rw [smul_smul,Complex.ofReal_mul]

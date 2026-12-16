@@ -163,6 +163,13 @@ def ProtocolNativeGraphFourPhysicalStartSpec
       (∀ c, accepts c) →
       ∃ (A : OriginalCCZBoundaryRealization v d (Pprep lam C).n lam C Vfy x last g r 0 split tracks)
         (L : OriginalCCZPhysicalBoundaryFamily A.run A.member 0 Vfy x last g r split tracks lam C),
+        (∃ (keys : List Str) (F : FourRosterReplay v d bits (physicalBase x).length (Pprep lam C).n sourceRounds
+            g r π jobs tapes keys),
+          A.layout.MatchesFourData bits (physicalBase x).length sourceRounds π tapes keys ∧
+          A.layout.place = F.originalWirePlacement) ∧
+        A.seed = NativeCCZKeyState.initial (Pprep lam C).n A.run.nodes ∧
+        A.layout.perm = flatTrapPermutation A.run.π ∧ flatTrapPermutation A.run.π = π ∧
+        A.run.orders = FourRosterReplay.secrets tapes ∧ A.tape.drop first = reference.drop first ∧
         (∀ p, A.run.SuffixGeometryEq (L.witness p).run) ∧
         (∀ p, (L.witness p).run.orders = A.run.orders ∧
           (L.witness p).run.orders = FourRosterReplay.secrets (L.witness p).layout.tapes) ∧
@@ -233,9 +240,16 @@ theorem protocolNativeGraphFour_physicalStart
       exact hPassed
     exact ⟨W,m.initial_eq,m.pads_eq,m.tape_eq,m.prior_eq,m.private_suffix,h.1,h.2.1,h.2.2.1,h.2.2.2,
       m.target_orders_eq,m.orders_eq.trans hAnchorOrders.symm,m.orders_eq.trans hOrder.symm,hRecord,hAdmitted⟩
-  exact ⟨A,originalGraphFourPhysicalFamily_of_actual reference hSlots A (fun p => (origin p.1 p.2).1)
-    (fun p => original p.1 p.2) (fun p W => record p W.layout ∧ (beforeCCZ.output (beforeCCZ.view x W.tape W.prior)).isSome = true)
-    (entry A hAPlace hAPerm aMeta.permutation_eq aMeta.orders_eq)⟩
+  let anchorKeys := protocolCCZRecordedKeys S Vfy lam C first
+    (origin (fun _ => 0) zero).1 (origin (fun _ => 0) zero).2 setup
+  have hAnchorRecord : A.layout.MatchesFourData bits (physicalBase x).length sourceRounds π tapes anchorKeys := by
+    rw [aMeta.layout_eq]
+    exact ⟨rfl,rfl,rfl,rfl,rfl,rfl⟩
+  obtain ⟨L,hGeometry,hOrders,hRows⟩ :=
+    originalGraphFourPhysicalFamily_of_actual reference hSlots A (fun p => (origin p.1 p.2).1)
+      (fun p => original p.1 p.2) (fun p W => record p W.layout ∧ (beforeCCZ.output (beforeCCZ.view x W.tape W.prior)).isSome = true)
+      (entry A hAPlace hAPerm aMeta.permutation_eq aMeta.orders_eq)
+  exact ⟨A,L,⟨anchorKeys,F₀,hAnchorRecord,hAPlace⟩,aMeta.initial_eq,hAPerm,aMeta.permutation_eq,aMeta.orders_eq,aMeta.private_suffix,hGeometry,hOrders,hRows⟩
 
 end
 
