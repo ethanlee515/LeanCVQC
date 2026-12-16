@@ -1,6 +1,7 @@
 import Theorems.Lem_QSampVerif_ProtocolNativeOriginalForestOrderWeightedTarget
 import Theorems.Lem_QSampVerif_ProtocolCCZOriginalForestVisibleBudget
 import Theorems.Lem_QSampVerif_ProtocolNativeOriginalCCZToTargetReadout
+import Theorems.Lem_QSampVerif_ProtocolNativeOriginalForestTargetObserver
 
 set_option autoImplicit false
 set_option maxHeartbeats 1100000
@@ -25,6 +26,36 @@ private abbrev Jobs (lam : ℕ) (C : TargetCircuit) := protocolPreparationJobs l
 private abbrev Orders (lam : ℕ) (C : TargetCircuit) := (TargetCCZIndex lam C × Fin 3) → Bool
 private abbrev Slots (lam : ℕ) (C : TargetCircuit) := ∀ k : PreparationTreeKind,
   6*k.resourceRows (V lam C) ≤ protocolFourGateSlots lam C ∧ 3*k.resourceRows (V lam C) ≤ protocolFourReportSlots lam C
+
+/-- The accepted native reader at a completed physical forest is the
+literal target suffix on that witness's actual tape and transcript. -/
+theorem protocolNativeOriginalForest_terminalRead_eq
+    {lam past : ℕ} {C : TargetCircuit} {Vfy beforeCCZ prior : ClassicalVerifier} {Pprep : ℕ → TargetCircuit → Prover}
+    {split : Fin 8 ≃ Fin 4 ⊕ Fin 4} {tracks : Fin 4 ≃ Bool × Fin 2}
+    (P : Prover)
+    (W : OriginalCCZBoundaryRealization (V lam C) (D lam C) (Pprep lam C).n lam C Vfy (commonInput lam C)
+      (beforeCCZ.rounds (commonInput lam C)) (protocolFourGateSlots lam C) (protocolFourReportSlots lam C) past split tracks)
+    (hLast : past = W.run.nodes) :
+    let x := commonInput lam C
+    let start := prior.rounds x
+    let count := (targetReadRounds lam C).length
+    let clock := beforeCCZ.rounds x+past*cczDistillationNodeRounds
+    beforeCCZ.rounds x+W.run.horizon = start → Vfy.rounds x = start+count →
+    nativeAcceptedOutputLinear P W.next (protocolOriginalForestTargetOutput W) clock (start-clock+count) W.prior =
+      protocolNativeRetainedFourOutput Vfy lam C P start W.tape W.prior := by
+  intro x start count clock hClock hTarget
+  have hCut : clock = start := (congrArg (fun n => beforeCCZ.rounds x+n*cczDistillationNodeRounds) hLast).trans hClock
+  have hLen : Vfy.rounds x-start = count := by rw [hTarget,Nat.add_sub_cancel_left]
+  let width := (compiledTargetCircuit lam C).outW.length
+  let answer (tr : Transcript) := Vfy.output (Vfy.view x W.tape tr)
+  let decode (tr : Transcript) := (answer tr).bind (fun s => nativeOutputWord width (some s))
+  have hDecode : protocolOriginalForestTargetOutput W = decode := by
+    funext tr
+    change nativeOutputWord width (answer tr) = decode tr
+    cases h : answer tr <;> simp [decode,h,nativeOutputWord]
+  change nativeAcceptedOutputLinear P W.next (protocolOriginalForestTargetOutput W) clock (start-clock+count) W.prior =
+    nativeAcceptedOutputLinear P W.next decode start (Vfy.rounds x-start) W.prior
+  rw [hCut,Nat.sub_self,zero_add,hDecode,hLen]
 
 /-- With the genuine completed original member chart, the carried
 visible forest reference is the original normalized target reference. -/
