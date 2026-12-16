@@ -87,6 +87,23 @@ noncomputable def originalCCZNodeRefinementParent {v n : ℕ}
         (originalNodeArbitraryLocalParent split tr π cap (originalNodeFieldSuffix F 143) raw b q y (w+s.1)
           decoded d z (fun a => ∏ i, clear i (a i)) i l) fallback
 
+theorem originalCCZNodeRefinement_cast {v n : ℕ}
+    (split : Fin 8 ≃ Fin 4 ⊕ Fin 4) (tr : Fin 4 ≃ Bool × Fin 2) (π : Code v) (cap : ℕ)
+    {F F' : NativePacketPathFields n} {bad bad' : Option (Fin 14)} (hF : F = F') (hBad : bad = bad')
+    (q : Mask v) (s : Syn v × Syn v) (d : OriginalDecoderPauliTape v)
+    (clear : Fin 14 → RegisterBasis v 3 → ℂ) (fallback : RegisterBasis v 3 → ℂ) (keep : Labels → Prop)
+    (z : OriginalCCZNodeRefinement split tr π cap F (nativeCCZOriginalLayerRaw v cap (originalNodeFieldSuffix F 1)) bad) :
+    let raw (F : NativePacketPathFields n) := nativeCCZOriginalLayerRaw v cap (originalNodeFieldSuffix F 1)
+    let z' := cast (congrArg₂ (fun F b => OriginalCCZNodeRefinement split tr π cap F (raw F) b) hF hBad) z
+    originalCCZNodeRefinementLabels (bad := bad) z = originalCCZNodeRefinementLabels (bad := bad') z' ∧
+    originalCCZNodeRefinementParent split tr π cap F (raw F) q s d clear fallback z =
+      originalCCZNodeRefinementParent split tr π cap F' (raw F') q s d clear fallback z' ∧
+    originalCCZNodeRefinementWeight split tr π cap F (raw F) q s d clear keep z =
+      originalCCZNodeRefinementWeight split tr π cap F' (raw F') q s d clear keep z' := by
+  subst F'
+  subst bad'
+  exact ⟨rfl,rfl,rfl⟩
+
 /-- The original low and arbitrary hidden weights are conditional
 subprobabilities on each actual visible ciphertext cell. -/
 theorem originalCCZNodeRefinementWeight_subprobability {v n : ℕ}
