@@ -18,6 +18,26 @@ def graphCopyClearMarginal (keep : I → Prop) (proj : ∀ i, X i → Z i)
     (mass : ∀ i, X i → ℝ) (z : ∀ i : {i // keep i}, Z i.val) : ℝ :=
   ∏ i : {i // keep i}, ∑ x : X i.val, if proj i.val x = z i then mass i.val x else 0
 
+omit [∀ i, Fintype (Z i)] in
+/-- The selected-copy marginal is unchanged by carrying every local
+decoded and omitted coordinate to another chart. -/
+theorem graphCopyClearMarginal_transport {X' Z' : I → Type*} [∀ i, Fintype (X' i)]
+    (keep : I → Prop) (basis : ∀ i, X i ≃ X' i) (label : ∀ i, Z i ≃ Z' i)
+    (proj : ∀ i, X i → Z i) (proj' : ∀ i, X' i → Z' i)
+    (mass : ∀ i, X i → ℝ) (mass' : ∀ i, X' i → ℝ)
+    (hProject : ∀ i : {i // keep i}, ∀ x, label i.val (proj i.val x) = proj' i.val (basis i.val x))
+    (hMass : ∀ i : {i // keep i}, ∀ x, mass i.val x = mass' i.val (basis i.val x))
+    (z : ∀ i : {i // keep i}, Z i.val) :
+    graphCopyClearMarginal keep proj mass z =
+      graphCopyClearMarginal keep proj' mass' (fun i => label i.val (z i)) := by
+  unfold graphCopyClearMarginal
+  refine Finset.prod_congr rfl fun i _ => ?_
+  let f (x : X' i.val) := if proj' i.val x = label i.val (z i) then mass' i.val x else 0
+  refine (Finset.sum_congr rfl (fun x _ => ?_)).trans ((basis i.val).sum_comp f)
+  have hEq : proj i.val x = z i ↔ proj' i.val (basis i.val x) = label i.val (z i) := by
+    rw [← hProject i x,(label i.val).injective.eq_iff]
+  exact if_congr hEq (hMass i x) rfl
+
 /-- The total clear marginal of the selected copies is at most one. -/
 theorem graphCopyClearMarginal_sum_le (keep : I → Prop) (proj : ∀ i, X i → Z i)
     (mass : ∀ i, X i → ℝ) (hMass : ∀ i x, 0 ≤ mass i x) (hNorm : ∀ i, ∑ x, mass i x ≤ 1) :

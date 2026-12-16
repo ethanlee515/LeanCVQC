@@ -114,23 +114,51 @@ theorem originalForestStartGraphWeight_eq {ambient lam : ℕ} {C : TargetCircuit
       bornWeight (columns (originalCCZRosterJobIndex (Jobs lam C) i) (originalCCZRosterLeafIndex (D lam C) i l))
   exact congrArg g (hf j)
 
-/-- Matching original job addresses, code, and fault flag identify
-the canonical clear input on any two initial physical pad realizations. -/
+/-- Only the CCZ columns enter the original forest startup weight. -/
+theorem originalForestStartGraphWeight_eq_of_cczColumns {ambient lam : ℕ} {C : TargetCircuit}
+    (R T : NativeCCZRun (V lam C) (D lam C) ambient)
+    (hR : R.jobs = Jobs lam C) (hT : T.jobs = Jobs lam C) (columns columns' : Columns lam C)
+    (hColumns : ∀ i l,
+      columns (originalCCZRosterJobIndex (Jobs lam C) i) (originalCCZRosterLeafIndex (D lam C) i l) =
+        columns' (originalCCZRosterJobIndex (Jobs lam C) i) (originalCCZRosterLeafIndex (D lam C) i l)) :
+    R.originalCCZForestStartGraphWeight hR columns = T.originalCCZForestStartGraphWeight hT columns' := by
+  refine (originalForestStartGraphWeight_eq R T hR hT columns).trans ?_
+  unfold NativeCCZRun.originalCCZForestStartGraphWeight
+  refine Finset.prod_congr rfl fun j _ => Finset.prod_congr rfl fun l _ => ?_
+  exact congrArg bornWeight (hColumns (T.originalCCZForestStartJobIndex hT j) l)
+
+/-- Matching CCZ columns, original job addresses, code and fault flags
+identify the canonical clear input on both physical realizations. -/
+theorem originalForestStartGraphLeaf_eq_of_cczColumns {ambient lam : ℕ} {C : TargetCircuit}
+    (R T : NativeCCZRun (V lam C) (D lam C) ambient)
+    (hR : R.jobs = Jobs lam C) (hT : T.jobs = Jobs lam C) (hCode : R.π = T.π) (columns columns' : Columns lam C)
+    (fR : Roots R → Fin (14^D lam C) → Bool) (fT : Roots T → Fin (14^D lam C) → Bool)
+    (j : Roots R) (k : Roots T) (hRoot : j.val = k.val) (l : Fin (14^D lam C)) (hFault : fR j l = fT k l)
+    (hColumns : ∀ i, columns (originalCCZRosterJobIndex (Jobs lam C) i) (originalCCZRosterLeafIndex (D lam C) i l) =
+      columns' (originalCCZRosterJobIndex (Jobs lam C) i) (originalCCZRosterLeafIndex (D lam C) i l)) :
+    R.originalCCZForestStartGraphLeaf hR columns fR j l = T.originalCCZForestStartGraphLeaf hT columns' fT k l := by
+  let f (π : Equiv.Perm (Positions (V lam C))) (i : Fin (cczRootJobIndices (Jobs lam C)).length)
+      (fault : Bool) (u : (Fin ((Jobs lam C)[originalCCZRosterJobIndex (Jobs lam C) i].resourceRows (V lam C)) → ZMod 2) → ℂ) :=
+    let a := originalCCZRosterJobIndex (Jobs lam C) i
+    CCZGlobalPreparationLayout.originalGraphCCZColumn_unit
+      (CCZGlobalPreparationLayout.originalCCZClearPacketColumn (Jobs lam C)[a] (originalCCZRosterJobIndex_kind i) (V lam C) π u) fault
+  have hIndex : R.originalCCZForestStartJobIndex hR j = T.originalCCZForestStartJobIndex hT k := Fin.ext hRoot
+  let entry (c : Columns lam C) (i : Fin (cczRootJobIndices (Jobs lam C)).length) :=
+    c (originalCCZRosterJobIndex (Jobs lam C) i) (originalCCZRosterLeafIndex (D lam C) i l)
+  change f R.π (R.originalCCZForestStartJobIndex hR j) (fR j l) (entry columns _) =
+    f T.π (T.originalCCZForestStartJobIndex hT k) (fT k l) (entry columns' _)
+  rw [hCode,hIndex,hFault]
+  exact congrArg (f T.π (T.originalCCZForestStartJobIndex hT k) (fT k l)) (hColumns _)
+
+/-- Matching original job addresses, code and fault flags identify the
+canonical clear input on a common family of graph columns. -/
 theorem originalForestStartGraphLeaf_eq {ambient lam : ℕ} {C : TargetCircuit}
     (R T : NativeCCZRun (V lam C) (D lam C) ambient)
     (hR : R.jobs = Jobs lam C) (hT : T.jobs = Jobs lam C) (hCode : R.π = T.π) (columns : Columns lam C)
     (fR : Roots R → Fin (14^D lam C) → Bool) (fT : Roots T → Fin (14^D lam C) → Bool)
     (j : Roots R) (k : Roots T) (hRoot : j.val = k.val) (l : Fin (14^D lam C)) (hFault : fR j l = fT k l) :
-    R.originalCCZForestStartGraphLeaf hR columns fR j l = T.originalCCZForestStartGraphLeaf hT columns fT k l := by
-  let f (π : Equiv.Perm (Positions (V lam C))) (i : Fin (cczRootJobIndices (Jobs lam C)).length) (fault : Bool) :=
-    let a := originalCCZRosterJobIndex (Jobs lam C) i
-    originalGraphCCZColumn_unit
-      (originalCCZClearPacketColumn _ (originalCCZRosterJobIndex_kind i) (V lam C) π
-        (columns a (originalCCZRosterLeafIndex (D lam C) i l))) fault
-  have hIndex : R.originalCCZForestStartJobIndex hR j = T.originalCCZForestStartJobIndex hT k := Fin.ext hRoot
-  change f R.π (R.originalCCZForestStartJobIndex hR j) (fR j l) =
-    f T.π (T.originalCCZForestStartJobIndex hT k) (fT k l)
-  rw [hCode,hIndex,hFault]
+    R.originalCCZForestStartGraphLeaf hR columns fR j l = T.originalCCZForestStartGraphLeaf hT columns fT k l :=
+  originalForestStartGraphLeaf_eq_of_cczColumns R T hR hT hCode columns columns fR fT j k hRoot l hFault (fun _ => rfl)
 
 end
 

@@ -96,6 +96,139 @@ theorem realCopyFactor_transport (r : MBQCOriginalRankedGraphRecord P p S cap st
   rw [r.copyFactor_onRealWord cols i hReal frame u d x,t.copyFactor_onRealWord cols' j hReal' frame v d' (x ∘ E.symm)]
   exact congrFun (r.uncheckedTerminalCopy_transport_cast h i (cols i) (cols' j) hPlan hReal u v hCharge frame d) x
 
+/-- Rebase a local graph record on the same chronological copy and row chart. -/
+theorem copyRecord_geometry (r : MBQCOriginalRankedGraphRecord P p S cap start)
+    (h : p.map MBQCCopyPlan.dimensions = q.map MBQCCopyPlan.dimensions) (i : Fin p.length) :
+    r.CopyRecord i = (r.transport h).CopyRecord (mbqcOriginalRosterGeometryCopies h i) := by
+  let t := r.transport h
+  let j := mbqcOriginalRosterGeometryCopies h i
+  let ht : r.count = t.count := congrArg List.sum (mbqcOriginalRoster_geometry_clocks h).1
+  have hWidth : ∀ k, r.width k = t.width k := mbqcOriginalRosterCuts_widthGeometry (S := S) h cap
+    (fun i => p[i].choice.mode) (fun j => q[j].choice.mode) (fun k => nativePacketProverStep P (start+k))
+  let letter := funext fun k => mbqcOriginalAddressedWord_geometry
+    (mbqcOriginalGraphRecordOwner_geometry_iff h k i) (hWidth k)
+  exact (congrArg (fun A => MBQCOriginalCopyChoices A 0 r.count) letter).trans
+    (congrArg (MBQCOriginalCopyChoices (fun k => MBQCOriginalAddressedWord
+      (mbqcOriginalGraphRecordOwner q) t.width k j) 0) ht)
+
+private theorem addressedRecords_countCast {I : Type} (owner : ℕ → Option I) (m : ℕ → ℕ)
+    {n n' : ℕ} (h : n = n') (hOwn : ∀ t, 0 ≤ t → t < 0+n → ∃ i, owner t = some i)
+    (hOwn' : ∀ t, 0 ≤ t → t < 0+n' → ∃ i, owner t = some i)
+    (d : MBQCOriginalDecodedWords m 0 n) (i : I) :
+    let B (n : ℕ) := MBQCOriginalCopyChoices (fun t => MBQCOriginalAddressedWord owner m t i) 0 n
+    let d' : MBQCOriginalDecodedWords m 0 n' := cast (congrArg (MBQCOriginalDecodedWords m 0) h) d
+    @cast (B n) (B n') (congrArg B h) (mbqcOriginalAddressedRecords owner m 0 n hOwn d i) =
+      (mbqcOriginalAddressedRecords owner m 0 n' hOwn' d' i : B n') := by
+  subst n'
+  rfl
+
+/-- Splitting the unrestricted master reply commutes with the local
+decoded-record chart on every physical copy. -/
+theorem splitRecord_geometry (r : MBQCOriginalRankedGraphRecord P p S cap start)
+    (h : p.map MBQCCopyPlan.dimensions = q.map MBQCCopyPlan.dimensions) (i : Fin p.length)
+    (d : MBQCOriginalDecodedWords r.width 0 r.count) :
+    let t := r.transport h
+    let j := mbqcOriginalRosterGeometryCopies h i
+    cast (r.copyRecord_geometry h i) (r.splitRecord d i) =
+      t.splitRecord (cast (r.decodedWords_geometry h) d) j := by
+  intro t j
+  let ht : r.count = t.count := congrArg List.sum (mbqcOriginalRoster_geometry_clocks h).1
+  let own := mbqcOriginalGraphRecordOwner p
+  let own' := mbqcOriginalGraphRecordOwner q
+  let hP (k : ℕ) (_ : 0 ≤ k) (hk : k < 0+r.count) : ∃ i, own k = some i := by
+    have hk' : k < r.count := by simpa only [Nat.zero_add] using hk
+    exact ⟨mbqcOriginalEdgeCopy p hk',mbqcOriginalGraphRecordOwner_of_lt p hk'⟩
+  let hQ (k : ℕ) (_ : 0 ≤ k) (hk : k < 0+t.count) : ∃ j, own' k = some j := by
+    have hk' : k < t.count := by simpa only [Nat.zero_add] using hk
+    exact ⟨mbqcOriginalEdgeCopy q hk',mbqcOriginalGraphRecordOwner_of_lt q hk'⟩
+  let hBefore (k : ℕ) (lo : 0 ≤ k) (hi : k < 0+r.count) : ∃ j, own' k = some j := hQ k lo (ht ▸ hi)
+  have hWidth : ∀ k, r.width k = t.width k := mbqcOriginalRosterCuts_widthGeometry (S := S) h cap
+    (fun i => p[i].choice.mode) (fun j => q[j].choice.mode) (fun k => nativePacketProverStep P (start+k))
+  let letters := funext fun k => mbqcOriginalAddressedWord_geometry
+    (mbqcOriginalGraphRecordOwner_geometry_iff h k i) (hWidth k)
+  let words := funext fun k => congrArg NativeMeasuredWord (hWidth k)
+  let u := d.transport (fun t => cast (congrFun words t)) 0 r.count
+  let castCount := congrArg (MBQCOriginalCopyChoices (fun k => MBQCOriginalAddressedWord own' t.width k j) 0) ht
+  have hLetters : cast (congrArg (fun A => MBQCOriginalCopyChoices A 0 r.count) letters) (r.splitRecord d i) =
+      mbqcOriginalAddressedRecords own' t.width 0 r.count hBefore u j := by
+    exact (MBQCOriginalCopyChoices.transport_eq_cast letters 0 r.count (r.splitRecord d i)).symm.trans
+      (mbqcOriginalAddressedRecords_geometry own own' r.width t.width i j
+        (fun k => mbqcOriginalGraphRecordOwner_geometry_iff h k i) hWidth 0 r.count hP hBefore d)
+  have hCount : cast (congrArg (MBQCOriginalDecodedWords t.width 0) ht) u = cast (r.decodedWords_geometry h) d := by
+    rw [show u = cast (congrArg (fun A => MBQCOriginalCopyChoices A 0 r.count) words) d from
+      MBQCOriginalCopyChoices.transport_eq_cast words 0 r.count d,cast_cast]
+  let castLocal := congrArg (fun A => MBQCOriginalCopyChoices A 0 r.count) letters
+  calc
+    _ = cast castCount (cast castLocal (r.splitRecord d i)) := (cast_cast castLocal castCount (r.splitRecord d i)).symm
+    _ = cast castCount (mbqcOriginalAddressedRecords own' t.width 0 r.count hBefore u j) := congrArg (cast castCount) hLetters
+    _ = _ := (addressedRecords_countCast own' t.width ht hBefore hQ u j).trans
+      (congrArg (fun d => t.splitRecord d j) hCount)
+
+/-- On each real copy, unrestricted factor covariance holds on the
+entire local basis and hence transports its full squared-norm mass. -/
+theorem realCopyFactor_localTransport (r : MBQCOriginalRankedGraphRecord P p S cap start)
+    (h : p.map MBQCCopyPlan.dimensions = q.map MBQCCopyPlan.dimensions) (i : Fin p.length)
+    (cols : ∀ i : Fin p.length, 0 < p[i].shape.columns) (cols' : ∀ j : Fin q.length, 0 < q[j].shape.columns)
+    (hPlan : p[i] = q[mbqcOriginalRosterGeometryCopies h i]) (hReal : p[i].shape.trapColor = none)
+    (u : MBQCOriginalRosterCoherentSide P.n p S 0) (v : MBQCOriginalRosterCoherentSide P.n q S 0)
+    (hCharge : mbqcOriginalRosterGeometryCharacters h 0 u.charge = v.charge) (frame : ℕ → Bool) :
+    let j := mbqcOriginalRosterGeometryCopies h i
+    let t := r.transport h
+    let E := finCongr (congrArg Prod.fst (mbqcOriginalRosterGeometry_copy_dimensions h i))
+    ∀ (d : r.CopyRecord i) (x : Fin p[i].shape.rows → Bool),
+      r.copyFactor cols frame u i (d,x) =
+        t.copyFactor cols' frame v j (cast (r.copyRecord_geometry h i) d,x ∘ E.symm) := by
+  intro j t E d x
+  let empty := MBQCOriginalCopyChoices.ofFunction (fun k => (0 : NativeMeasuredWord (r.width k))) 0 r.count
+  let table := Function.update (r.splitRecord empty) i d
+  let word := r.splitRecord.symm table
+  have hLocal : r.splitRecord word i = d :=
+    (congrFun (r.splitRecord.apply_symm_apply table) i).trans (Function.update_self i d _)
+  have hOther := r.splitRecord_geometry h i word
+  have hFactor := r.realCopyFactor_transport h i cols cols' hPlan hReal u v hCharge frame word x
+  rw [← hOther,hLocal] at hFactor
+  exact hFactor
+
+/-- The local clear basis transports both the original decoded record
+and all graph output rows on the physical copy. -/
+def recordedCopyBasis_geometry (r : MBQCOriginalRankedGraphRecord P p S cap start)
+    (h : p.map MBQCCopyPlan.dimensions = q.map MBQCCopyPlan.dimensions) (i : Fin p.length) :
+    r.RecordedCopyBasis i ≃ (r.transport h).RecordedCopyBasis (mbqcOriginalRosterGeometryCopies h i) :=
+  (Equiv.cast (r.copyRecord_geometry h i)).prodCongr
+    (Equiv.arrowCongr (finCongr (congrArg Prod.fst (mbqcOriginalRosterGeometry_copy_dimensions h i))) (Equiv.refl Bool))
+
+/-- Four-phase polarization on a fixed real copy is pointwise the same
+on the two unrestricted local record bases. -/
+theorem realPolarizedCopyVector_localTransport {J : Type*} [DecidableEq J]
+    (r : MBQCOriginalRankedGraphRecord P p S cap start)
+    (h : p.map MBQCCopyPlan.dimensions = q.map MBQCCopyPlan.dimensions) (copies : J ≃ Fin p.length)
+    (cols : ∀ i : Fin p.length, 0 < p[i].shape.columns) (cols' : ∀ j : Fin q.length, 0 < q[j].shape.columns)
+    (i : J) (hPlan : p[copies i] = q[mbqcOriginalRosterGeometryCopies h (copies i)])
+    (hReal : p[copies i].shape.trapColor = none)
+    (left right : MBQCOriginalRosterCoherentSide P.n p S 0)
+    (left' right' : MBQCOriginalRosterCoherentSide P.n q S 0)
+    (hl : mbqcOriginalRosterGeometryCharacters h 0 left.charge = left'.charge)
+    (hr : mbqcOriginalRosterGeometryCharacters h 0 right.charge = right'.charge)
+    (l b : ℕ → Bool) (support : Finset J) (phase : support → Fin 4) :
+    let t := r.transport h
+    let copies' := copies.trans (mbqcOriginalRosterGeometryCopies h)
+    let L := copywisePolarizedVector support (fun k => r.copyVector cols l left (copies k))
+      (fun k => r.copyVector cols b right (copies k)) phase
+    let R := copywisePolarizedVector support (fun k => t.copyVector cols' l left' (copies' k))
+      (fun k => t.copyVector cols' b right' (copies' k)) phase
+    ∀ z : r.RecordedCopyBasis (copies i), (L i).ofLp z =
+      (R i).ofLp (r.recordedCopyBasis_geometry h (copies i) z) := by
+  intro t copies' L R z
+  obtain ⟨d,x⟩ := z
+  have hLeft := r.realCopyFactor_localTransport h (copies i) cols cols' hPlan hReal left left' hl l d x
+  have hRight := r.realCopyFactor_localTransport h (copies i) cols cols' hPlan hReal right right' hr b d x
+  by_cases hi : i ∈ support
+  · simp only [L,R,copywisePolarizedVector,dif_pos hi,WithLp.ofLp_smul,WithLp.ofLp_add,
+      Pi.smul_apply,Pi.add_apply,smul_eq_mul,copyVector]
+    exact congrArg₂ (fun a c => (2⁻¹ : ℂ) * (a + zPhase (phase ⟨i,hi⟩) * c)) hLeft hRight
+  · simp only [L,R,copywisePolarizedVector,dif_neg hi,copyVector,WithLp.ofLp_toLp]
+    exact hLeft
+
 end
 
 end QSampVerif.MBQCOriginalRankedGraphRecord

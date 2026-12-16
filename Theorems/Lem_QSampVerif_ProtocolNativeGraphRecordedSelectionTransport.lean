@@ -29,6 +29,27 @@ def mbqcOriginalTerminalDiscardedWordsEquiv {A I J : Type*} (e : I ≃ J)
     (Drop selected → Bool) ≃ (Drop selected' → Bool) :=
   Equiv.arrowCongr (terminalDiscardedRowsEquiv e selected selected' h) (Equiv.refl Bool)
 
+/-- Successive charts transport the discarded word along the composite row map. -/
+theorem mbqcOriginalTerminalDiscardedWordsEquiv_trans {A I J K : Type*}
+    (e : I ≃ J) (f : J ≃ K) (s : A ↪ I) (t : A ↪ J) (u : A ↪ K)
+    (he : ∀ a, e (s a) = t a) (hf : ∀ a, f (t a) = u a) :
+    (mbqcOriginalTerminalDiscardedWordsEquiv e s t he).trans
+      (mbqcOriginalTerminalDiscardedWordsEquiv f t u hf) =
+      mbqcOriginalTerminalDiscardedWordsEquiv (e.trans f) s u (fun a => (congrArg f (he a)).trans (hf a)) := by
+  apply Equiv.ext
+  intro x
+  funext i
+  apply congrArg x
+  exact Subtype.ext rfl
+
+/-- Transport preserves a discarded terminal letter on its physical row. -/
+theorem mbqcOriginalTerminalDiscardedWordsEquiv_letter {A I J : Type*}
+    (e : I ≃ J) (s : A ↪ I) (t : A ↪ J) (h : ∀ a, e (s a) = t a)
+    (x : Drop s → Bool) (i : Drop s) (hi : e i.val ∉ Set.range t) :
+    mbqcOriginalTerminalDiscardedWordsEquiv e s t h x ⟨e i.val,hi⟩ = x i := by
+  change x ((terminalDiscardedRowsEquiv e s t h).symm ⟨e i.val,hi⟩) = x i
+  exact congrArg x (Subtype.ext (e.symm_apply_apply i.val))
+
 /-- The conditional discarded word average has the same denominator
 on the two transported terminal charts. -/
 theorem mbqcOriginalTerminalDiscardedWords_card {A I J : Type*} [Finite I] [Finite J]
