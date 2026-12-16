@@ -23,6 +23,14 @@ variable {v depth ambient : ℕ} {R : NativeCCZRun v depth ambient} {P : Prover}
 variable (split : Fin 8 ≃ Fin 4 ⊕ Fin 4) (tracks : Fin 4 ≃ Bool × Fin 2)
 variable (start gates reports cap : ℕ) (leaf : Leaf R) (initial : R.OriginalCCZForestVisibleState P)
 
+/-- The startup refinement that supplies the actual prepared family
+and original normalized clear column on an entire hidden trajectory. -/
+def originalCCZForestHiddenInitial (H : Type) :
+    (k : ℕ) → (p : Visible v P start k) →
+      OriginalCCZForestHiddenPrefix split tracks start gates reports cap leaf initial R.π H k p → H
+  | 0, (), h => h
+  | k+1, (p,_), h => originalCCZForestHiddenInitial H k p h.1
+
 /-- Nonnegative conditional plaintext refinements propagate the common
 startup weight bound on each strict hidden trajectory. -/
 theorem originalCCZForestHiddenWeight_mono (H : Type) [Fintype H] (base : H → Clear R)
@@ -45,6 +53,39 @@ theorem originalCCZForestHiddenWeight_mono (H : Type) [Fintype H] (base : H → 
         ((originalCCZForestHiddenLowWeight_subprobability split tracks start gates reports cap leaf initial
           H base hBase fallback hFallback k hk p a h.1).1 _)
     · simp only [originalCCZForestHiddenWeight,dif_neg hk,le_refl]
+
+/-- Every strict hidden trajectory at a later prefix has zero weight
+when the prover did not supply the last original node's Bell reply. -/
+theorem originalCCZForestHiddenWeight_eq_zero_of_short (H : Type) (base : H → Clear R)
+    (weight : H → ℝ) (fallback : RegisterBasis v 3 → ℂ)
+    (k : ℕ) (p : Visible v P start (k+1))
+    (h : OriginalCCZForestHiddenPrefix split tracks start gates reports cap leaf initial R.π H (k+1) p)
+    (hShort : P.steps.length < start+(k+1)*cczDistillationNodeRounds) :
+    originalCCZForestHiddenWeight split tracks start gates reports cap leaf initial H base weight fallback (k+1) p h = 0 := by
+  obtain ⟨p,a⟩ := p
+  by_cases hk : k < R.nodes
+  · simp only [originalCCZForestHiddenWeight,dif_pos hk]
+    apply mul_eq_zero_of_right
+    unfold originalCCZForestHiddenLowWeight
+    dsimp only
+    refine if_neg fun hValid => (Nat.not_le_of_gt hShort) ?_
+    have hWidth := hValid.1
+    unfold originalCCZForestVisibleFields at hWidth
+    have hLen := originalCCZForestVisibleWidth_length v P _ (start+k*cczDistillationNodeRounds) cap a.1 _ hWidth
+    rw [Nat.succ_mul,← Nat.add_assoc]
+    exact hLen
+  · simp only [originalCCZForestHiddenWeight,dif_neg hk]
+
+theorem originalCCZForestHiddenWeight_eq_zero_of_unavailable (H : Type) (base : H → Clear R)
+    (weight : H → ℝ) (fallback : RegisterBasis v 3 → ℂ) (k : ℕ) (p : Visible v P start k)
+    (h : OriginalCCZForestHiddenPrefix split tracks start gates reports cap leaf initial R.π H k p)
+    (hEmpty : ¬(k = 0 ∨ start+k*cczDistillationNodeRounds ≤ P.steps.length)) :
+    originalCCZForestHiddenWeight split tracks start gates reports cap leaf initial H base weight fallback k p h = 0 := by
+  cases k with
+  | zero => exact (hEmpty (Or.inl rfl)).elim
+  | succ k =>
+    exact originalCCZForestHiddenWeight_eq_zero_of_short split tracks start gates reports cap leaf initial H base weight fallback
+      k p h (Nat.lt_of_not_ge fun hm => hEmpty (Or.inr hm))
 
 /-- The strict decoded trajectory fixes the consumed order prefix as a
 single function on its actual chronological positions. -/

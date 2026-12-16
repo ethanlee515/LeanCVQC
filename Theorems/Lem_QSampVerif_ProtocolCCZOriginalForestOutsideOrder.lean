@@ -94,6 +94,59 @@ theorem originalCCZForestDecodedOrderWindow_eq_outside_aux {ambient lam : ℕ} {
   exact S.originalCCZForestDecodedOrderWindow_eq_off_current hJobs k hk p o o' f target other j
     (auxOrderAddress_ne_control S hJobs i address.1 n address.2 a hOutside)
 
+/-- The exact decoded preparation order word obtained by replacing
+the current original node's order and holding all other fields fixed. -/
+def originalCCZForestDecodedOrderWord {ambient lam : ℕ} {C : TargetCircuit}
+    (S : NativeCCZRun (TargetOriginalCodeLevel lam C) (TargetOriginalTreeDepth lam C) ambient)
+    (hJobs : S.jobs = protocolPreparationJobs lam C)
+    (k : ℕ) (hk : k < S.nodes) (p : Fin k → Fin 14 → Fin 3 → Bool)
+    (o : Fin 14 → Fin 3 → Bool) (f : Fin (S.nodes-(k+1)) → Fin 14 → Fin 3 → Bool)
+    (target : TargetCCZIndex lam C × Fin 3 → Bool) (other : OriginalForestTargetOrderOtherJobs lam C → Bool) : List Bool :=
+  List.ofFn ((originalForestTargetDecodedOrderFields lam C).symm
+    ((S.originalCCZForestChronologicalOrders hJobs).symm ((NativeCCZRun.originalCCZForestOrderWindow hk).symm (p,o,f)),target,other))
+
+theorem originalCCZForestDecodedOrderWord_current {ambient lam : ℕ} {C : TargetCircuit}
+    (S : NativeCCZRun (TargetOriginalCodeLevel lam C) (TargetOriginalTreeDepth lam C) ambient)
+    (hJobs : S.jobs = protocolPreparationJobs lam C)
+    (j : Roots S) (node : CCZTreeNode (TargetOriginalTreeDepth lam C))
+    (p : Fin (S.literalForestNodeEquiv (j,node)).val → Fin 14 → Fin 3 → Bool)
+    (o : Fin 14 → Fin 3 → Bool)
+    (f : Fin (S.nodes-((S.literalForestNodeEquiv (j,node)).val+1)) → Fin 14 → Fin 3 → Bool)
+    (target : TargetCCZIndex lam C × Fin 3 → Bool) (other : OriginalForestTargetOrderOtherJobs lam C → Bool)
+    (i : Fin 14) (g : Fin 3) :
+    let h := S.literalForestNodeEquiv (j,node)
+    (originalCCZForestDecodedOrderWord S hJobs h.val h.isLt p o f target other).getD
+      (cczUseControlJob (firstNodeJob (S.rootAt j).before node) i g) false = o i g := by
+  intro h
+  have he : S.literalForestNodeEquiv.symm ⟨h.val,h.isLt⟩ = (j,node) := S.literalForestNodeEquiv.symm_apply_apply _
+  have ho := S.originalCCZForestDecodedOrderWindow_current hJobs h.val h.isLt p o f target other i g
+  let address := S.literalForestNodeEquiv.symm ⟨h.val,h.isLt⟩
+  change (originalCCZForestDecodedOrderWord S hJobs h.val h.isLt p o f target other).getD
+    (cczUseControlJob (firstNodeJob (S.rootAt address.1).before address.2) i g) false = o i g at ho
+  rw [show address = (j,node) from he] at ho
+  exact ho
+
+theorem originalCCZForestDecodedOrderWord_aux {ambient lam : ℕ} {C : TargetCircuit}
+    (S : NativeCCZRun (TargetOriginalCodeLevel lam C) (TargetOriginalTreeDepth lam C) ambient)
+    (hJobs : S.jobs = protocolPreparationJobs lam C) (j : Roots S) (node : CCZTreeNode (TargetOriginalTreeDepth lam C))
+    (p : Fin (S.literalForestNodeEquiv (j,node)).val → Fin 14 → Fin 3 → Bool)
+    (o o' : Fin 14 → Fin 3 → Bool)
+    (f : Fin (S.nodes-((S.literalForestNodeEquiv (j,node)).val+1)) → Fin 14 → Fin 3 → Bool)
+    (target : TargetCCZIndex lam C × Fin 3 → Bool) (other : OriginalForestTargetOrderOtherJobs lam C → Bool)
+    (i : Roots S) (n : CCZTreeNode (TargetOriginalTreeDepth lam C)) (a : CCZPreparedAuxJob) (hDiff : (i,n) ≠ (j,node)) :
+    let h := S.literalForestNodeEquiv (j,node)
+    let t := auxJob (before := (S.rootAt i).before) (after := (S.rootAt i).after) n a
+    (originalCCZForestDecodedOrderWord S hJobs h.val h.isLt p o f target other).getD t.val false =
+      (originalCCZForestDecodedOrderWord S hJobs h.val h.isLt p o' f target other).getD t.val false := by
+  intro h t
+  have he : S.literalForestNodeEquiv.symm ⟨h.val,h.isLt⟩ = (j,node) := S.literalForestNodeEquiv.symm_apply_apply _
+  have ht : t.val < (protocolPreparationJobs lam C).length := t.isLt.trans_eq (congrArg List.length ((S.rootAt i).jobsEq.symm.trans hJobs))
+  have hAux := originalCCZForestDecodedOrderWindow_eq_outside_aux S hJobs h.val h.isLt p o o' f target other i n a (he.symm ▸ hDiff)
+  unfold originalCCZForestDecodedOrderWord
+  rw [List.getD_eq_getElem _ _ (by rw [List.length_ofFn]; exact ht),
+    List.getD_eq_getElem _ _ (by rw [List.length_ofFn]; exact ht),List.getElem_ofFn,List.getElem_ofFn]
+  exact hAux
+
 /-- The actual prepared auxiliary order reads its own absolute roster
 bit, also at an address that was never opened by the current node. -/
 theorem replayBlock_auxOrder_eq_getD
