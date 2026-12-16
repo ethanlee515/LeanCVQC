@@ -45,9 +45,9 @@ theorem originalForestTerminalHiddenMean_decompose {ambient lam : ℕ} {C : Targ
     (envelope : ∀ π, H π → ℝ) (hEnvelope : ∀ π, ∑ a, envelope π a ≤ 1)
     (weight : (Fin steps → Order) → Selector lam C → ∀ π, H π → ℝ)
     (hWeight : ∀ o s π a, 0 ≤ weight o s π a ∧ weight o s π a ≤ envelope π a)
-    (admitted : (Fin steps → Order) → Selector lam C → Code (V lam C) → Prop)
+    (admitted : (Fin steps → Order) → Selector lam C → ∀ π, H π → Prop)
     (actual : (Fin steps → Order) → Selector lam C → ∀ π, H π → Qubits C.outW.length → ℂ)
-    (hActual : ∀ o s π a z, actual o s π a z = if admitted o s π then
+    (hActual : ∀ o s π a z, actual o s π a z = if admitted o s π a then
       (Fintype.card (TargetPhysicalPadInput (V lam C) lam C) : ℂ)⁻¹ * ∑ p : TargetPhysicalPadInput (V lam C) lam C,
         originalForestPublicTargetRead P hOut chart G start cap common (π,s,p) 1 z else 0) :
     let Decoded := Fin steps → Order
@@ -65,7 +65,7 @@ theorem originalForestTerminalHiddenMean_decompose {ambient lam : ℕ} {C : Targ
   let c := ((Fintype.card Order : ℝ)⁻¹)^steps
   let Key := TargetPhysicalPadInput (V lam C) lam C
   let Sec := TargetPhysicalSecrets (V lam C) lam C
-  let A (s : S) (π : K) (a : H π) := if admitted (recovered π a) s π then weight (recovered π a) s π a else 0
+  let A (s : S) (π : K) (a : H π) := if admitted (recovered π a) s π a then weight (recovered π a) s π a else 0
   let W (s : S) (π : K) := ∑ a, A s π a
   have hW (s : S) (π : K) (a : H π) : 0 ≤ A s π a ∧ A s π a ≤ envelope π a := by
     unfold A
@@ -84,7 +84,7 @@ theorem originalForestTerminalHiddenMean_decompose {ambient lam : ℕ} {C : Targ
     unfold W
     rw [Finset.sum_mul]
     refine Finset.sum_congr rfl fun a _ => ?_
-    by_cases ha : admitted (recovered π a) s π
+    by_cases ha : admitted (recovered π a) s π a
     · have hy := congrArg Complex.re (hActual (recovered π a) s π a z)
       rw [if_pos ha] at hy
       simp only [← Complex.ofReal_natCast,← Complex.ofReal_inv,Complex.re_ofReal_mul,Complex.re_sum,read,perKey] at hy ⊢
