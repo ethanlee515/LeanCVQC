@@ -97,6 +97,45 @@ theorem originalCCZNodeBadIndex_rebase (jobs : R.jobs = T.jobs) (leaf : Leaf R) 
   unfold originalCCZNodeBadIndex
   rw [Function.comp_apply,e.symm_apply_apply]
 
+variable (R)
+variable (code : Equiv.Perm (Positions v)) (orders : List Bool) (hLength : orders.length = R.roster.length)
+variable (split : Fin 8 ≃ Fin 4 ⊕ Fin 4) (tracks : Fin 4 ≃ Bool × Fin 2) (start gates reports cap : ℕ)
+variable (leaf : Leaf R)
+
+private abbrev secretRun := R.withSecrets code orders hLength
+
+/-- A single visible update uses the same original native chronology,
+retired reports, and ciphertext map throughout the private key family. -/
+theorem originalCCZForestVisibleAt_withSecrets (k : ℕ) (addr : Roots R × CCZTreeNode depth)
+    (state : R.OriginalCCZForestVisibleState P) (a : OriginalCCZVisibleCell v P start k) :
+    let T := secretRun R code orders hLength
+    (originalCCZForestVisibleAt split tracks start gates reports cap leaf k addr state a).rebase (T := T) rfl =
+      originalCCZForestVisibleAt (R := T) split tracks start gates reports cap leaf k addr (state.rebase (T := T) rfl) a := by
+  obtain ⟨j,node⟩ := addr
+  obtain ⟨a,m,q,s,d,i,l,b⟩ := a
+  rfl
+
+/-- After any literal history, the actual code and order family carries
+one common visible original forest state. -/
+theorem originalCCZForestVisibleState_withSecrets (initial : R.OriginalCCZForestVisibleState P)
+    (k : ℕ) (p : OriginalCCZVisiblePrefix (OriginalCCZVisibleCell v P start) k) :
+    let T := secretRun R code orders hLength
+    (originalCCZForestVisibleState split tracks start gates reports cap leaf initial k p).rebase (T := T) rfl =
+      originalCCZForestVisibleState (R := T) split tracks start gates reports cap leaf (initial.rebase (T := T) rfl) k p := by
+  intro T
+  induction k with
+  | zero =>
+    rcases p with ⟨⟩
+    rfl
+  | succ k ih =>
+    obtain ⟨p,a⟩ := p
+    by_cases hk : k < R.nodes
+    · have ht : k < T.nodes := hk
+      simp only [originalCCZForestVisibleState,dif_pos hk,dif_pos ht,← ih p]
+      exact R.originalCCZForestVisibleAt_withSecrets code orders hLength split tracks start gates reports cap leaf k _ _ a
+    · have ht : ¬k < T.nodes := hk
+      simp only [originalCCZForestVisibleState,dif_neg hk,dif_neg ht,ih p]
+
 end NativeCCZRun
 
 end
