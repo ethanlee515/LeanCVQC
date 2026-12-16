@@ -75,17 +75,19 @@ private theorem crossed_selection (a : ResourceRows v d jobs) :
 omit [Fintype S] [DecidableEq S] in
 /-- Coherent side charges on each actual roster agree across the
 reference-to-actual chart when they come from the common master. -/
-theorem originalRosterGraphCCZCharges_onCommonChart
-    (common : MBQCOriginalRosterCoherentSide P.n p S 0)
-    (sideL : MBQCOriginalRosterCoherentSide P.n (PL (v := v) (d := d) (bits := bits) (π := π) (jobs := jobs) (tapes := tapes)) S 0)
-    (sideR : MBQCOriginalRosterCoherentSide P.n (PR (v := v) (d := d) (bits := bits) (π' := π') (jobs := jobs) (tapes' := tapes')) S 0)
-    (hChargeL : mbqcOriginalRosterGeometryCharacters hL 0 common.charge = sideL.charge)
-    (hChargeR : mbqcOriginalRosterGeometryCharacters hR 0 common.charge = sideR.charge) :
-    mbqcOriginalRosterGeometryCharacters (cross hL hR) 0 sideL.charge = sideR.charge := by
-  let chartL := mbqcOriginalRosterGeometryCharacters hL 0
-  let chartR := mbqcOriginalRosterGeometryCharacters hR 0
-  let chart := mbqcOriginalRosterGeometryCharacters (cross hL hR) 0
-  have hChart : chartL.trans chart = chartR := mbqcOriginalRosterGeometryCharacters_trans 0 hL (cross hL hR)
+theorem originalRosterGraphCCZCharges_onCommonChart {q t : List MBQCCopyPlan} {n : ℕ}
+    (geoL : p.map MBQCCopyPlan.dimensions = q.map MBQCCopyPlan.dimensions)
+    (geoR : p.map MBQCCopyPlan.dimensions = t.map MBQCCopyPlan.dimensions)
+    (common : MBQCOriginalRosterCoherentSide n p S 0)
+    (sideL : MBQCOriginalRosterCoherentSide n q S 0)
+    (sideR : MBQCOriginalRosterCoherentSide n t S 0)
+    (hChargeL : mbqcOriginalRosterGeometryCharacters geoL 0 common.charge = sideL.charge)
+    (hChargeR : mbqcOriginalRosterGeometryCharacters geoR 0 common.charge = sideR.charge) :
+    mbqcOriginalRosterGeometryCharacters (geoL.symm.trans geoR) 0 sideL.charge = sideR.charge := by
+  let chartL := mbqcOriginalRosterGeometryCharacters geoL 0
+  let chartR := mbqcOriginalRosterGeometryCharacters geoR 0
+  let chart := mbqcOriginalRosterGeometryCharacters (geoL.symm.trans geoR) 0
+  have hChart : chartL.trans chart = chartR := mbqcOriginalRosterGeometryCharacters_trans 0 geoL (geoL.symm.trans geoR)
   exact (congrArg chart hChargeL.symm).trans ((congrArg (fun e => e common.charge) hChart).trans hChargeR)
 
 /-- The original target-side decoded and omitted clear rows determine a
