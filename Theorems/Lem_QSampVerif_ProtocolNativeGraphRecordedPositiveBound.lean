@@ -87,6 +87,77 @@ theorem recordedTensorRead_centered_of_padBudget {A J O Q S : Type*}
   rw [← Finset.mul_sum,mul_left_comm,hSum]
   exact mul_le_mul_of_nonneg_left hReference hErr
 
+/-- The positive tensor read sums over the full original decoded
+word alphabet, with the exact graph and paired clear checks applied
+inside the sum. -/
+theorem recordedTensorRead_positiveRows_gated {A J O Q S : Type*}
+    [Fintype A] [Fintype J] [Fintype S] [DecidableEq S]
+    {P : Prover} {p : List MBQCCopyPlan} {cap start : ℕ}
+    (r : MBQCOriginalRankedGraphRecord P p S cap start) (copies : J ≃ Fin p.length)
+    (selected : A ↪ Rows p) (cipher : (Rows p → Bool) → Q)
+    (keep : NativeFramedOutcomes r.width r.accepts 0 r.count → Prop)
+    (observe : (A → ZMod 2 × ZMod 2) → Den P →ₗ[ℂ] (O → ℂ))
+    (u : ∀ i : J, EuclideanSpace ℂ (r.RecordedCopyBasis (copies i))) (N : Matrix (Qubits P.n) Q ℂ) :
+    let _ : Fintype (Drop selected) := Fintype.ofFinite _
+    let _ : DecidableEq (Drop selected) := Classical.decEq _
+    let _ : DecidablePred keep := Classical.decPred _
+    let Pad := A → ZMod 2 × ZMod 2
+    let Discard := Drop selected → Bool
+    let D := MBQCOriginalDecodedWords r.width 0 r.count
+    let pass := mbqcOriginalDecodedWordsPass r.width r.accepts 0 r.count
+    let strict := mbqcOriginalStrictRecordEquiv r.width r.accepts 0 r.count
+    let G (z : Discard) := N.submatrix id (cipher ∘ mbqcOriginalTerminalMergedWord selected z)
+    let ψ (d : D) (a : Discard) (y : A → Bool) :=
+      ∏ i : J, (u i).ofLp (r.splitRecord d (copies i),
+        fun j => mbqcOriginalTerminalMergedWord selected a y ⟨copies i,j⟩)
+    let ket (pad : Pad) (d : D) (z a : Discard) :=
+      G z *ᵥ (rowTensor (fun i => pauliX ^ (pad i).1.val * pauliZ ^ (pad i).2.val) *ᵥ ψ d a)
+    r.recordedTensorRead copies selected cipher keep observe (copywiseOuterProduct u u)
+      (Matrix.vecMulVec (ciphertextCoefficients N) (star (ciphertextCoefficients N))) =
+    ((Fintype.card Pad : ℂ)⁻¹ * (Fintype.card Discard : ℂ)⁻¹) •
+      ∑ pad : Pad, ∑ d : D, if hd : pass d then
+        if keep (strict.symm ⟨d,hd⟩) then ∑ z : Discard, ∑ a : Discard, observe pad (amplitudeDensity (ket pad d z a))
+        else 0
+      else 0 := by
+  intro _ _ _ Pad Discard D pass strict G ψ ket
+  let Accepted := NativeFramedOutcomes r.width r.accepts 0 r.count
+  let out (pad : Pad) (d : D) := ∑ z : Discard, ∑ a : Discard, observe pad (amplitudeDensity (ket pad d z a))
+  let guarded (pad : Pad) (d : D) := if hd : pass d then if keep (strict.symm ⟨d,hd⟩) then out pad d else 0 else 0
+  refine (r.recordedTensorRead_positiveRows copies selected cipher keep observe u N).trans ?_
+  change ((Fintype.card Pad : ℂ)⁻¹ * (Fintype.card Discard : ℂ)⁻¹) •
+    (∑ pad : Pad, ∑ d : {d : Accepted // keep d}, out pad (strict d.val).val) =
+    ((Fintype.card Pad : ℂ)⁻¹ * (Fintype.card Discard : ℂ)⁻¹) • (∑ pad : Pad, ∑ d : D, guarded pad d)
+  apply congrArg (_ • ·)
+  refine Finset.sum_congr rfl fun pad _ => ?_
+  calc
+    _ = ∑ d : Accepted, if keep d then out pad (strict d).val else 0 := by
+      rw [← Finset.sum_filter,← Finset.sum_subtype_eq_sum_filter,Finset.subtype_univ]
+    _ = ∑ d : Accepted, guarded pad (strict d).val := by
+      refine Finset.sum_congr rfl fun d _ => ?_
+      have hPass : pass (strict d).val := (strict d).property
+      simp only [guarded,dif_pos hPass,Subtype.eta,Equiv.symm_apply_apply]
+    _ = ∑ d : D, if pass d then guarded pad d else 0 :=
+      mbqcOriginalStrictRecord_sum r.width r.accepts 0 r.count (guarded pad)
+    _ = _ := Finset.sum_congr rfl fun d _ => by
+      by_cases hd : pass d
+      · exact if_pos hd
+      · simp only [guarded,if_neg hd,dif_neg hd]
+
+/-- The unrestricted private graph words have one common chronological
+alphabet throughout the transported original roster charts. -/
+theorem decodedWords_geometry {S : Type*} [Fintype S] [DecidableEq S]
+    {P : Prover} {p q : List MBQCCopyPlan} {cap start : ℕ}
+    (r : MBQCOriginalRankedGraphRecord P p S cap start)
+    (h : p.map MBQCCopyPlan.dimensions = q.map MBQCCopyPlan.dimensions) :
+    MBQCOriginalDecodedWords r.width 0 r.count =
+      MBQCOriginalDecodedWords (r.transport h).width 0 (r.transport h).count := by
+  have hWidth : r.width = (r.transport h).width :=
+    funext (mbqcOriginalRosterCuts_widthGeometry (S := S) h cap
+      (fun i => p[i].choice.mode) (fun i => q[i].choice.mode) (fun k => nativePacketProverStep P (start+k)))
+  have hCount : r.count = (r.transport h).count :=
+    congrArg List.sum (mbqcOriginalRoster_geometry_clocks h).1
+  rw [hWidth,hCount]
+
 end
 
 end QSampVerif.MBQCOriginalRankedGraphRecord
