@@ -42,6 +42,72 @@ def recordedTensorGatedSlice
     else 0,
     if hd : pass d then if keep (strict.symm ⟨d,hd⟩) then bornWeight ψ * graphEffectiveCipherMass G else 0 else 0)
 
+/-- The subprobability of one unrestricted decoded word and one
+discarded clear word, with the same two gates as the physical read. -/
+def recordedTensorGatedClearMass
+    (r : MBQCOriginalRankedGraphRecord P p S cap start) (copies : J ≃ Fin p.length)
+    (selected : A ↪ Rows p) (keep : NativeFramedOutcomes r.width r.accepts 0 r.count → Prop)
+    (u : ∀ i : J, EuclideanSpace ℂ (r.RecordedCopyBasis (copies i)))
+    (d : MBQCOriginalDecodedWords r.width 0 r.count) (a : Drop selected → Bool) : ℝ :=
+  let pass := mbqcOriginalDecodedWordsPass r.width r.accepts 0 r.count
+  let strict := mbqcOriginalStrictRecordEquiv r.width r.accepts 0 r.count
+  let ψ (y : A → Bool) := ∏ i : J, (u i).ofLp (r.splitRecord d (copies i),
+    fun j => mbqcOriginalTerminalMergedWord selected a y ⟨copies i,j⟩)
+  if hd : pass d then if keep (strict.symm ⟨d,hd⟩) then bornWeight ψ else 0 else 0
+
+/-- The full decoded and discarded clear refinement is a
+subprobability on each original roster. -/
+theorem recordedTensorGatedClearMass_sum_le
+    (r : MBQCOriginalRankedGraphRecord P p S cap start) (copies : J ≃ Fin p.length)
+    (selected : A ↪ Rows p) (keep : NativeFramedOutcomes r.width r.accepts 0 r.count → Prop)
+    (u : ∀ i : J, EuclideanSpace ℂ (r.RecordedCopyBasis (copies i))) (hu : ∀ i, ‖u i‖ ≤ 1) :
+    let _ : Fintype (Drop selected) := Fintype.ofFinite _
+    let _ : DecidableEq (Drop selected) := Classical.decEq _
+    let _ : DecidablePred keep := Classical.decPred _
+    let Discard := Drop selected → Bool
+    let D := MBQCOriginalDecodedWords r.width 0 r.count
+    (∑ d : D, ∑ a : Discard, r.recordedTensorGatedClearMass copies selected keep u d a) ≤ 1 := by
+  intro _ _ _ Discard D
+  let pass := mbqcOriginalDecodedWordsPass r.width r.accepts 0 r.count
+  let strict := mbqcOriginalStrictRecordEquiv r.width r.accepts 0 r.count
+  let ψ (d : D) (a : Discard) (y : A → Bool) := ∏ i : J, (u i).ofLp (r.splitRecord d (copies i),
+    fun j => mbqcOriginalTerminalMergedWord selected a y ⟨copies i,j⟩)
+  let weight (d : D) := ∑ a : Discard, bornWeight (ψ d a)
+  have hGroup (d : D) :
+      (∑ a : Discard, r.recordedTensorGatedClearMass copies selected keep u d a) =
+        if hd : pass d then if keep (strict.symm ⟨d,hd⟩) then weight d else 0 else 0 := by
+    change (∑ a : Discard, if hd : pass d then if keep (strict.symm ⟨d,hd⟩) then bornWeight (ψ d a) else 0 else 0) = _
+    by_cases hd : pass d
+    · by_cases hk : keep (strict.symm ⟨d,hd⟩)
+      · simp only [dif_pos hd,if_pos hk,weight]
+      · simp only [dif_pos hd,if_neg hk,Finset.sum_const_zero]
+    · simp only [dif_neg hd,Finset.sum_const_zero]
+  have hSum : (∑ d : D, ∑ a : Discard, r.recordedTensorGatedClearMass copies selected keep u d a) =
+      ∑ d : {d : NativeFramedOutcomes r.width r.accepts 0 r.count // keep d}, weight (strict d.val).val :=
+    (Finset.sum_congr rfl fun d _ => hGroup d).trans (r.decodedWords_sum_gated keep weight).symm
+  rw [hSum]
+  exact r.recordedTensorSelectedClear_mass_le copies selected keep u hu
+
+/-- The reference of a fixed ciphertext slice is its effective
+ciphertext mass multiplied by the gated clear subprobability. -/
+theorem recordedTensorGatedSlice_weight
+    (r : MBQCOriginalRankedGraphRecord P p S cap start) (copies : J ≃ Fin p.length)
+    (selected : A ↪ Rows p) (cipher : (Rows p → Bool) → Q)
+    (keep : NativeFramedOutcomes r.width r.accepts 0 r.count → Prop)
+    (observe : (A → ZMod 2 × ZMod 2) → Den P →ₗ[ℂ] (O → ℂ))
+    (u : ∀ i : J, EuclideanSpace ℂ (r.RecordedCopyBasis (copies i))) (N : Matrix (Qubits P.n) Q ℂ)
+    (d : MBQCOriginalDecodedWords r.width 0 r.count) (a z : Drop selected → Bool) :
+    (r.recordedTensorGatedSlice copies selected cipher keep observe u N d a z).2 =
+      r.recordedTensorGatedClearMass copies selected keep u d a *
+        graphEffectiveCipherMass (N.submatrix id (cipher ∘ mbqcOriginalTerminalMergedWord selected z)) := by
+  let pass := mbqcOriginalDecodedWordsPass r.width r.accepts 0 r.count
+  let strict := mbqcOriginalStrictRecordEquiv r.width r.accepts 0 r.count
+  by_cases hd : pass d
+  · by_cases hk : keep (strict.symm ⟨d,hd⟩)
+    · simp only [recordedTensorGatedSlice,recordedTensorGatedClearMass,pass,strict,dif_pos hd,if_pos hk]
+    · simp only [recordedTensorGatedSlice,recordedTensorGatedClearMass,pass,strict,dif_pos hd,if_neg hk,zero_mul]
+  · simp only [recordedTensorGatedSlice,recordedTensorGatedClearMass,pass,dif_neg hd,zero_mul]
+
 private theorem gatedPadMean_comm {Pad D Discard M : Type*} [Fintype Pad] [Fintype D] [Fintype Discard]
     [AddCommMonoid M] [Module ℂ M] (pass : D → Prop) (keep : ∀ d, pass d → Prop)
     (out : Pad → D → Discard → Discard → M) :
@@ -143,6 +209,27 @@ private theorem sum_reindexSlices {D D' Z Z' M : Type*}
         _ = ∑ a : Z', ∑ z : Z, row d a (discarded z) := discarded.sum_comp _
         _ = _ := Finset.sum_congr rfl fun a _ => discarded.sum_comp _
 
+/-- Reindex the full graph word and both discarded words before
+summing the literal terminal pad means. -/
+theorem recordedTensorRead_eq_reindexedGatedSlices {D Z : Type*} [Fintype D] [Fintype Z]
+    (r : MBQCOriginalRankedGraphRecord P p S cap start) (copies : J ≃ Fin p.length)
+    (selected : A ↪ Rows p) (cipher : (Rows p → Bool) → Q)
+    (keep : NativeFramedOutcomes r.width r.accepts 0 r.count → Prop)
+    (observe : (A → ZMod 2 × ZMod 2) → Den P →ₗ[ℂ] (O → ℂ))
+    (u : ∀ i : J, EuclideanSpace ℂ (r.RecordedCopyBasis (copies i))) (N : Matrix (Qubits P.n) Q ℂ)
+    (decoded : D ≃ MBQCOriginalDecodedWords r.width 0 r.count) (discarded : Z ≃ (Drop selected → Bool)) :
+    r.recordedTensorRead copies selected cipher keep observe (copywiseOuterProduct u u)
+      (Matrix.vecMulVec (ciphertextCoefficients N) (star (ciphertextCoefficients N))) =
+    (Fintype.card Z : ℂ)⁻¹ • ∑ d : D, ∑ a : Z, ∑ z : Z,
+      (r.recordedTensorGatedSlice copies selected cipher keep observe u N (decoded d) (discarded a) (discarded z)).1 := by
+  let _ : Fintype (Drop selected) := Fintype.ofFinite _
+  let _ : DecidableEq (Drop selected) := Classical.decEq _
+  have hCard := Fintype.card_congr discarded
+  refine (r.recordedTensorRead_eq_gatedSlices copies selected cipher keep observe u N).trans ?_
+  rw [hCard]
+  exact congrArg (_ • ·)
+    (sum_reindexSlices decoded discarded (fun d a z => (r.recordedTensorGatedSlice copies selected cipher keep observe u N d a z).1)).symm
+
 /-- Bound the literal transported tensor read after the joint hidden
 mean on the common unrestricted graph words and discarded rows. -/
 theorem transportedRecordedTensorRead_centered_of_hiddenSlices {X : Type*} [Fintype X] [Fintype O]
@@ -177,14 +264,8 @@ theorem transportedRecordedTensorRead_centered_of_hiddenSlices {X : Type*} [Fint
   let localSlice (x : X) :=
     (record x).recordedTensorGatedSlice (copies x) (selected x) (cipher x) (keep x) (observe x) (u x) N
   have hRead (x : X) : read x = (Fintype.card Discard : ℂ)⁻¹ • ∑ d : D, ∑ a : Discard, ∑ z : Discard, (slice x d a z).1 := by
-    let _ : Fintype (Drop (selected x)) := Fintype.ofFinite _
-    let _ : DecidableEq (Drop (selected x)) := Classical.decEq _
-    have hCard : Fintype.card Discard = Fintype.card (Drop (selected x) → Bool) :=
-      Fintype.card_congr (discarded x)
-    have h := (record x).recordedTensorRead_eq_gatedSlices (copies x) (selected x) (cipher x) (keep x) (observe x) (u x) N
-    refine h.trans ?_
-    rw [hCard]
-    exact congrArg (_ • ·) (sum_reindexSlices (decoded x) (discarded x) (fun d a z => (localSlice x d a z).1)).symm
+    exact (record x).recordedTensorRead_eq_reindexedGatedSlices (copies x) (selected x) (cipher x) (keep x) (observe x)
+      (u x) N (decoded x) (discarded x)
   have hBudget (x : X) : (Fintype.card Discard : ℝ)⁻¹ * (∑ d : D, ∑ a : Discard, ∑ z : Discard, (slice x d a z).2) ≤
       graphEffectiveCipherMass N := by
     let _ : Fintype (Drop (selected x)) := Fintype.ofFinite _
@@ -207,6 +288,60 @@ theorem transportedRecordedTensorRead_centered_of_hiddenSlices {X : Type*} [Fint
     (fun x => by simpa only [Fintype.sum_prod_type] using hBudget x)
     (fun b z => hSlice b.1 b.2 z)
   simpa only [Fintype.sum_prod_type,← hRead] using h
+
+/-- Keep the entire decoded and clear subprobability inside the hidden
+physical estimate for each fixed discarded ciphertext word. The
+outer charge is the exact mean of the common master ciphertext slices. -/
+theorem transportedRecordedTensorRead_centered_of_hiddenCipherSlices {X : Type*} [Fintype X] [Fintype O]
+    (r : MBQCOriginalRankedGraphRecord P p S cap start) (plans : X → List MBQCCopyPlan)
+    (geometry : ∀ x, p.map MBQCCopyPlan.dimensions = (plans x).map MBQCCopyPlan.dimensions)
+    (selectedMaster : A ↪ Rows p) (selected : ∀ x, A ↪ Rows (plans x))
+    (hSelected : ∀ x a, mbqcOriginalRosterGeometryRows (geometry x) (selectedMaster a) = selected x a)
+    (keep : ∀ x, let R := r.transport (geometry x); NativeFramedOutcomes R.width R.accepts 0 R.count → Prop)
+    (observe : X → (A → ZMod 2 × ZMod 2) → Den P →ₗ[ℂ] (O → ℂ))
+    (u : ∀ (x : X) (i : Fin p.length), EuclideanSpace ℂ ((r.transport (geometry x)).RecordedCopyBasis
+      (mbqcOriginalRosterGeometryCopies (geometry x) i)))
+    (N : Matrix (Qubits P.n) (Rows p → Bool) ℂ) (target : O → ℂ) (err : ℝ) :
+    let _ : Fintype (Drop selectedMaster) := Fintype.ofFinite _
+    let _ : DecidableEq (Drop selectedMaster) := Classical.decEq _
+    let Discard := Drop selectedMaster → Bool
+    let D := MBQCOriginalDecodedWords r.width 0 r.count
+    let record (x : X) := r.transport (geometry x)
+    let copies (x : X) := mbqcOriginalRosterGeometryCopies (geometry x)
+    let rows (x : X) := mbqcOriginalRosterGeometryRows (geometry x)
+    let cipher (x : X) := (Equiv.arrowCongr (rows x) (Equiv.refl Bool)).symm
+    let decoded (x : X) := Equiv.cast (r.decodedWords_geometry (geometry x))
+    let discarded (x : X) := mbqcOriginalTerminalDiscardedWordsEquiv (rows x) selectedMaster (selected x) (hSelected x)
+    let G (z : Discard) := N.submatrix id (mbqcOriginalTerminalMergedWord selectedMaster z)
+    let slice (x : X) (d : D) (a z : Discard) := (record x).recordedTensorGatedSlice (copies x) (selected x)
+      (cipher x) (keep x) (observe x) (u x) N (decoded x d) (discarded x a) (discarded x z)
+    (∀ z, acceptedL1 (centerAccepted target ((Fintype.card X : ℂ)⁻¹ • ∑ x : X, ∑ d : D, ∑ a : Discard, (slice x d a z).1)) ≤
+      err * graphEffectiveCipherMass (G z)) →
+    let read (x : X) := (record x).recordedTensorRead (copies x) (selected x) (cipher x) (keep x) (observe x)
+      (copywiseOuterProduct (u x) (u x)) (Matrix.vecMulVec (ciphertextCoefficients N) (star (ciphertextCoefficients N)))
+    acceptedL1 (centerAccepted target ((Fintype.card X : ℂ)⁻¹ • ∑ x : X, read x)) ≤ err * graphEffectiveCipherMass N := by
+  intro _ _ Discard D record copies rows cipher decoded discarded G slice hSlice read
+  let mean (z : Discard) := (Fintype.card X : ℂ)⁻¹ • ∑ x : X, ∑ d : D, ∑ a : Discard, (slice x d a z).1
+  have hRead (x : X) : read x = (Fintype.card Discard : ℂ)⁻¹ • ∑ d : D, ∑ a : Discard, ∑ z : Discard, (slice x d a z).1 :=
+    (record x).recordedTensorRead_eq_reindexedGatedSlices (copies x) (selected x) (cipher x) (keep x) (observe x)
+      (u x) N (decoded x) (discarded x)
+  have hOrder :
+      (∑ x : X, ∑ d : D, ∑ a : Discard, ∑ z : Discard, (slice x d a z).1) =
+      ∑ z : Discard, ∑ x : X, ∑ d : D, ∑ a : Discard, (slice x d a z).1 := by
+    calc
+      _ = ∑ x : X, ∑ d : D, ∑ z : Discard, ∑ a : Discard, (slice x d a z).1 :=
+        Finset.sum_congr rfl fun x _ => Finset.sum_congr rfl fun d _ => Finset.sum_comm
+      _ = ∑ x : X, ∑ z : Discard, ∑ d : D, ∑ a : Discard, (slice x d a z).1 :=
+        Finset.sum_congr rfl fun x _ => Finset.sum_comm
+      _ = _ := Finset.sum_comm
+  have hMean : ((Fintype.card X : ℂ)⁻¹ • ∑ x : X, read x) = (Fintype.card Discard : ℂ)⁻¹ • ∑ z : Discard, mean z := by
+    simp only [hRead,mean,← Finset.smul_sum,smul_smul,hOrder,
+      mul_comm (Fintype.card X : ℂ)⁻¹ (Fintype.card Discard : ℂ)⁻¹]
+  have hMass : (Fintype.card Discard : ℝ)⁻¹ * ∑ z : Discard, graphEffectiveCipherMass (G z) = graphEffectiveCipherMass N :=
+    recordedTerminalCipherSlices_mass selectedMaster (Equiv.refl _) N
+  rw [hMean]
+  refine (nativePhysicalCentered_average_le target mean (fun z => err * graphEffectiveCipherMass (G z)) hSlice).trans (le_of_eq ?_)
+  rw [← Finset.mul_sum,mul_left_comm,hMass]
 
 end
 

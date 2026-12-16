@@ -67,6 +67,52 @@ theorem originalRankedGraphPositiveForestBound_of_hiddenSlices {A O S X : Type*}
     selected (fun x => (cell x).selected) hSelected keep (fun x => (cell x).guardedObserver f)
     (polarized phase) hNorm N target (2*err) (by positivity) (hSlice phase N)
 
+/-- In each fixed ciphertext slice, keep the graph and clear
+refinements inside the hidden physical forest bound on the literal
+polarized pair cells. -/
+theorem originalRankedGraphPositiveForestBound_of_hiddenCipherSlices {A O S X : Type*}
+    [Fintype A] [Fintype O] [Fintype S] [DecidableEq S] [Fintype X]
+    {P : Prover} {p : List MBQCCopyPlan} {cap start : ℕ}
+    (master : MBQCOriginalRankedGraphRecord P p S cap start) (f : master.LiteralPhysicalPath)
+    (plans : X → List MBQCCopyPlan) (cell : ∀ x, OriginalRankedGraphPairCell master A O (plans x))
+    (selected : A ↪ Rows p)
+    (hSelected : ∀ x a, mbqcOriginalRosterGeometryRows (cell x).geometry (selected a) = (cell x).selected a)
+    (leftFrame rightFrame : ℕ → Bool) (η : S → ℂ) (target : O → ℂ) (err : ℝ)
+    (support : Finset (Fin p.length)) :
+    let _ : Fintype (Drop selected) := Fintype.ofFinite _
+    let _ : DecidableEq (Drop selected) := Classical.decEq _
+    let Discard := Drop selected → Bool
+    let raw := master.onPath f.1 f.2.1 f.2.2
+    let D := MBQCOriginalDecodedWords raw.width 0 raw.count
+    let record (x : X) := raw.transport (cell x).geometry
+    let copies (x : X) := mbqcOriginalRosterGeometryCopies (cell x).geometry
+    let rows (x : X) := mbqcOriginalRosterGeometryRows (cell x).geometry
+    let cipher (x : X) := (Equiv.arrowCongr (rows x) (Equiv.refl Bool)).symm
+    let decoded (x : X) := Equiv.cast (raw.decodedWords_geometry (cell x).geometry)
+    let discarded (x : X) := mbqcOriginalTerminalDiscardedWordsEquiv (rows x) selected (cell x).selected (hSelected x)
+    let left (x : X) (i : Fin p.length) :=
+      (record x).copyVector (cell x).columns leftFrame (cell x).left (copies x i)
+    let right (x : X) (i : Fin p.length) :=
+      (record x).copyVector (cell x).columns rightFrame (cell x).right (copies x i)
+    let polarized (phase : support → Fin 4) (x : X) := copywisePolarizedVector support (left x) (right x) phase
+    let keep (x : X) := (record x).pairedClearPass (cell x).columns (cell x).left (cell x).right leftFrame rightFrame η
+    let G (N : Matrix (Qubits P.n) (Rows p → Bool) ℂ) (z : Discard) :=
+      N.submatrix id (mbqcOriginalTerminalMergedWord selected z)
+    let slice (phase : support → Fin 4) (N : Matrix (Qubits P.n) (Rows p → Bool) ℂ)
+        (x : X) (d : D) (a z : Discard) :=
+      (record x).recordedTensorGatedSlice (copies x) (cell x).selected (cipher x) (keep x) ((cell x).guardedObserver f)
+        (polarized phase x) N (decoded x d) (discarded x a) (discarded x z)
+    (∀ phase N z, acceptedL1
+      (centerAccepted target ((Fintype.card X : ℂ)⁻¹ • ∑ x : X, ∑ d : D, ∑ a : Discard, (slice phase N x d a z).1)) ≤
+      (2*err) * graphEffectiveCipherMass (G N z)) →
+    originalRankedGraphPositiveForestBound master f plans cell leftFrame rightFrame η target err support := by
+  intro _ _ Discard raw D record copies rows cipher decoded discarded left right polarized keep G slice hSlice
+  unfold originalRankedGraphPositiveForestBound
+  intro raw' record' copies' cipher' left' right' keep' read phase N vec
+  exact raw.transportedRecordedTensorRead_centered_of_hiddenCipherSlices plans (fun x => (cell x).geometry)
+    selected (fun x => (cell x).selected) hSelected keep (fun x => (cell x).guardedObserver f)
+    (polarized phase) N target (2*err) (hSlice phase N)
+
 /-- Conditional positive bounds give the full roster bound after
 reindexing the exact original uniform law into its background and
 hidden coordinates. -/
