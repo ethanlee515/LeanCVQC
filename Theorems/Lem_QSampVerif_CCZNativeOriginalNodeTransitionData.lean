@@ -29,6 +29,23 @@ def originalCCZNodeLow (v : ℕ) (split : Fin 8 ≃ Fin 4 ⊕ Fin 4) (q : Mask v
   | some i => firstOneBadHighRead v split i (nativeUseLayerTapeTable v q) ((nativeOriginalSyndromeMaskEquiv v).symm s)
       (originalDecoderHistoryPads (originalDecoderAbsolutePauliTape d)) = none
 
+/-- A high branch has a distinguished child and an actual first-high
+read in the original use and decoder schedule. -/
+theorem originalCCZNodeFirstHigh_of_not_low {v : ℕ} (split : Fin 8 ≃ Fin 4 ⊕ Fin 4)
+    (q : Mask v) (s : Syn v × Syn v) (d : OriginalDecoderPauliTape v) (bad : Option (Fin 14))
+    (h : ¬originalCCZNodeLow v split q s d bad) :
+    ∃ i, bad = some i ∧ ∃ j, firstOneBadHighRead v split i (nativeUseLayerTapeTable v q)
+      ((nativeOriginalSyndromeMaskEquiv v).symm s) (originalDecoderHistoryPads (originalDecoderAbsolutePauliTape d)) = some j := by
+  cases bad with
+  | none => exact (h trivial).elim
+  | some i =>
+    let first := firstOneBadHighRead v split i (nativeUseLayerTapeTable v q)
+      ((nativeOriginalSyndromeMaskEquiv v).symm s) (originalDecoderHistoryPads (originalDecoderAbsolutePauliTape d))
+    have hFirst : first ≠ none := h
+    cases he : first with
+    | none => exact (hFirst he).elim
+    | some j => exact ⟨i,rfl,j,he⟩
+
 /-- The normalized clear survivor carries unit mass in each strict row. -/
 theorem originalCCZNodeRefinementParent_mass {v n : ℕ} (split : Fin 8 ≃ Fin 4 ⊕ Fin 4)
     (tr : Fin 4 ≃ Bool × Fin 2) (π : Equiv.Perm (Positions v)) (cap : ℕ) (F : NativePacketPathFields n)
