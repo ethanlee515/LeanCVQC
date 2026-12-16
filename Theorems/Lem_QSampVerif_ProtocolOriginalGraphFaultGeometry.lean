@@ -49,6 +49,23 @@ theorem originalRosterLeafCopyEmbedding_of_selection
     rfl
   exact congrArg (L'.first + ·) (hGet L.selected L'.selected (hSelect j) i i' rfl)
 
+/-- At a fixed code permutation, the selected original CCZ leaf carries
+the same real graph plan for every private preparation order tape. -/
+theorem originalRosterCCZLeafCopy_plan_of_code
+    (hCode : π = π') (a : PreparationRosterLeaf d jobs) (hKind : jobs[a.1] = .ccz) :
+    (Plans v d bits π jobs tapes).get (R.originalRosterLeafCopyEmbedding a) =
+      (Plans v d bits π' jobs tapes').get (R'.originalRosterLeafCopyEmbedding a) := by
+  subst π'
+  let order := (preparationRunTapeFromWord jobs[a.1] d bits (tapes.get ⟨a.1.val,R.rows ▸ a.1.isLt⟩)).order
+  let order' := (preparationRunTapeFromWord jobs[a.1] d bits (tapes'.get ⟨a.1.val,R'.rows ▸ a.1.isLt⟩)).order
+  have hLocal (kind : PreparationTreeKind) (h : kind = .ccz) (left right : Bool) :
+      fixedGateSlotCopyPlan (kind.preparationSlots v π left) none =
+      fixedGateSlotCopyPlan (kind.preparationSlots v π right) none := by
+    subst kind
+    rfl
+  exact (R.originalRosterLeafCopy_plan a).trans
+    ((hLocal jobs[a.1] hKind order order').trans (R'.originalRosterLeafCopy_plan a).symm)
+
 /-- A retained leaf is marked faulty by the same public graph record
 throughout any private code and target-order fiber of its disclosure. -/
 theorem originalRosterGraphRecordBad_geometry {K : ℕ}

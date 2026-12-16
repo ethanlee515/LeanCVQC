@@ -38,6 +38,26 @@ noncomputable def protocolNativeOriginalGraph_selectedRows
   unfold plans protocolRosterPlansFromTape
   exact (protocolNativeOriginalGraph_geometryRoster hLayout family b suffix lam C tape).originalRosterTerminalByLeaf
 
+/-- Installing the current roster's modes in a setup of the same
+compiled geometry gives the actual setup for the current roster. -/
+theorem protocolPreparationFrontSetup_onRosterModeBook
+    (source : PublicSource) (b lam : ℕ) (C : TargetCircuit) (suffixCap : ℕ)
+    (p q : List MBQCCopyPlan)
+    (hp : p.map MBQCCopyPlan.dimensions = protocolPreparationGeometry lam C)
+    (hq : q.map MBQCCopyPlan.dimensions = protocolPreparationGeometry lam C) :
+    let left := protocolPreparationFrontSetup source b lam C suffixCap p
+    let right := protocolPreparationFrontSetup source b lam C suffixCap q
+    {left with modes := right.modes} = right := by
+  intro left right
+  have hSide : left.side = right.side :=
+    (protocolPreparationPublicSetup_sameSizes source b lam C suffixCap p hp).1.symm.trans
+      (protocolPreparationPublicSetup_sameSizes source b lam C suffixCap q hq).1
+  let setup (side : ℕ) : RSPPublicSetup := {right with side := side}
+  have hSetup : {left with modes := right.modes} = setup left.side := by
+    unfold setup left right protocolPreparationFrontSetup rspSetupFromModes
+    rfl
+  exact hSetup.trans (congrArg setup hSide)
+
 /-- The original prior log keeps all of its checked tags and request
 answers when its private mode book is installed in the shared chart. -/
 theorem nativeSourcePristineGraphRawCell_originalBook_priorLog {S : QFHEScheme}
