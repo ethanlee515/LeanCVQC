@@ -62,6 +62,44 @@ private theorem startGraphWeight_eq_complement
   change (∏ k : Roots, f (j k)) = _
   exact (j.prod_comp f).trans (hProd.trans (originalRosterCCZGraphComplement_mass columns).symm)
 
+/-- The canonical CCZ normalization removes exactly the clear
+mass of the unopened original CCZ columns. -/
+alias originalRosterStartGraphWeight_eq_complement := startGraphWeight_eq_complement
+
+/-- A literal Four history coefficient and its normalized CCZ entry
+consume at most the original selected clear mass. -/
+theorem originalRosterGraphFour_startWeight_le
+    {ambient lam : ℕ} {C : TargetCircuit} (R : NativeCCZRun (V lam C) (D lam C) ambient)
+    (hJobs : R.jobs = Jobs lam C) (columns : Cols (V lam C) (D lam C) (Jobs lam C))
+    (η : Unit → ℂ) (weight : ℝ) :
+    let v := V lam C
+    let d := D lam C
+    let jobs := Jobs lam C
+    let width := originalRosterWidth jobs v
+    let pattern (i : FourJobs jobs) := jobs[originalRosterJobIndex jobs i].distillationOrientation v
+    ∀ (css : ∀ i : FourJobs jobs, AddSubgroup (Fin (width i) → ZMod 2)) (s : FourJobs jobs → ℂ)
+      (F : FourOriginalRosterClear d width pattern css s 0),
+    (∀ i l, (F i).columns l = columns (originalRosterJobIndex jobs i) (fourLeafIndex d i l.val)) →
+    weight ≤ F.weight →
+    (‖η ()‖ ^ 2 * weight) * R.originalCCZForestStartGraphWeight hJobs columns ≤
+      bornWeight (fun z : (Σ a : PreparationRosterLeaf d jobs, Fin (jobs[a.1].resourceRows v)) → Bool =>
+        originalRosterGraphColumnVector columns η (z,())) := by
+  intro v d jobs width pattern css s F hColumns hWeight
+  have hComplement := startGraphWeight_eq_complement R hJobs columns
+  have hGraph := originalRosterGraphFour_inputWeight css s columns F hColumns
+  have hNonneg : 0 ≤ R.originalCCZForestStartGraphWeight hJobs columns := by
+    rw [hComplement]
+    unfold bornWeight
+    positivity
+  calc
+    _ ≤ (‖η ()‖ ^ 2 * F.weight) * R.originalCCZForestStartGraphWeight hJobs columns :=
+      mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hWeight (sq_nonneg _)) hNonneg
+    _ = _ := by
+      rw [mul_assoc,hComplement,hGraph]
+      unfold bornWeight
+      simp only [originalRosterGraphColumnVector,mbqcOriginalTerminalLeafProduct,mul_one,norm_mul,mul_pow,Finset.mul_sum]
+      exact Finset.sum_congr rfl fun _ _ => mul_comm _ _
+
 /-- The actual post-Four forest reference carries the weight removed
 from its unopened CCZ leaves by the canonical clear normalization. -/
 def ProtocolNativeGraphFourStartReferenceSpec

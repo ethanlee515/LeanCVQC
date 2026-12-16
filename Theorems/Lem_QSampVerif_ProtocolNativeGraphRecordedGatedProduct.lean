@@ -110,6 +110,50 @@ theorem originalRosterGraphRecordedGatedSlice_product {P : Prover} {S J Q O : Ty
   · have hd' : ¬ mbqcOriginalDecodedWordsPass r.width r.accepts 0 r.count dec := hd
     simp only [MBQCOriginalRankedGraphRecord.recordedTensorGatedSlice,dif_neg hd,dif_neg hd']
 
+/-- The clear mass of a kept decoded slice is exactly the norm of
+its selected original columns and its discarded spectator. -/
+theorem originalRosterGraphRecordedGatedSlice_clearMass {P : Prover} {S J : Type*}
+    [Fintype S] [DecidableEq S] [Fintype J] {cap start : ℕ} :
+    let plans := Plans v d bits π jobs tapes
+    ∀ (r : MBQCOriginalRankedGraphRecord P plans S cap start) (copies : J ≃ Copies plans)
+      (keep : NativeFramedOutcomes r.width r.accepts 0 r.count → Prop)
+      (u : ∀ i : J, EuclideanSpace ℂ (r.RecordedCopyBasis (copies i)))
+      (dec : MBQCOriginalDecodedWords r.width 0 r.count) (a : Drop R.originalRosterTerminalByLeaf → Bool),
+    let pass := mbqcOriginalDecodedWordsPass r.width r.accepts 0 r.count
+    let strict := mbqcOriginalStrictRecordEquiv r.width r.accepts 0 r.count
+    ∀ (hd : pass dec), keep (strict.symm ⟨dec,hd⟩) →
+    let product := R.originalRosterGraphGatedSliceProduct r copies u dec a
+    r.recordedTensorGatedClearMass copies R.originalRosterTerminalByLeaf keep u dec a =
+      bornWeight (fun y : Selected v d jobs → Bool => originalRosterGraphColumnVector product.1 product.2 (y,())) := by
+  intro plans r copies keep u dec a pass strict hd hk product
+  let selected := R.originalRosterTerminalByLeaf
+  let physical := copies.piCongr (Z := fun i => EuclideanSpace ℂ (r.RecordedCopyBasis i))
+    (fun i => Equiv.refl (EuclideanSpace ℂ (r.RecordedCopyBasis (copies i)))) u
+  let factor (i : Copies plans) (x : Fin plans[i].shape.rows → Bool) :=
+    (physical i).ofLp (r.splitRecord dec i,x)
+  let ψ (y : Selected v d jobs → Bool) := ∏ i : J, (u i).ofLp (r.splitRecord dec (copies i),
+    fun j => mbqcOriginalTerminalMergedWord selected a y ⟨copies i,j⟩)
+  have hψ (y : Selected v d jobs → Bool) : ψ y = originalRosterGraphColumnVector product.1 product.2 (y,()) := by
+    let f (i : Copies plans) := factor i (fun j => mbqcOriginalTerminalMergedWord selected a y ⟨i,j⟩)
+    have hFactor (i : J) : physical (copies i) = u i :=
+      copies.piCongr_apply_apply (W := fun i => EuclideanSpace ℂ (r.RecordedCopyBasis (copies i)))
+        (Z := fun i => EuclideanSpace ℂ (r.RecordedCopyBasis i))
+        (fun i => Equiv.refl (EuclideanSpace ℂ (r.RecordedCopyBasis (copies i)))) u i
+    calc
+      ψ y = ∏ i : J, f (copies i) := Finset.prod_congr rfl fun i _ => by simp only [f,factor,hFactor]
+      _ = ∏ i : Copies plans, f i := copies.prod_comp f
+      _ = _ := R.originalRosterGraphRecordSelectedProduct factor a y
+  have hd' : mbqcOriginalDecodedWordsPass r.width r.accepts 0 r.count dec := hd
+  have hk' : keep ((mbqcOriginalStrictRecordEquiv r.width r.accepts 0 r.count).symm ⟨dec,hd'⟩) := hk
+  simp only [MBQCOriginalRankedGraphRecord.recordedTensorGatedClearMass,dif_pos hd',if_pos hk']
+  let words : Fintype (Selected v d jobs → Bool) := inferInstance
+  let classicalWords := @Pi.instFintype (Selected v d jobs) (fun _ => Bool) (Classical.decEq _) inferInstance
+    (fun _ => Bool.fintype)
+  calc
+    @bornWeight _ classicalWords ψ = @bornWeight _ words ψ :=
+      congrArg (fun w => @bornWeight _ w ψ) (Subsingleton.elim classicalWords words)
+    _ = _ := congrArg (fun f => @bornWeight _ words f) (funext hψ)
+
 /-- On a kept decoded graph word, the literal polarized product has
 the original ideal columns outside the witnessed graph faults. -/
 theorem originalRosterGraphPackedGatedSlice_clean
