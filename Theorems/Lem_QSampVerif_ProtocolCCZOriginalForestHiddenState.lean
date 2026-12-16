@@ -6,6 +6,7 @@ set_option maxHeartbeats 1800000
 set_option maxRecDepth 13500
 set_option synthInstance.maxSize 512
 set_option backward.isDefEq.respectTransparency true
+set_option linter.style.haveILetI false
 
 namespace QSampVerif.TriorthogonalCCZ.NativeCCZRun
 
@@ -148,6 +149,27 @@ def originalCCZForestVisibleWidth {n : ℕ} (v : ℕ) (F : NativePacketPathField
     36*(3*7^v) ≤ ((List.ofFn (F.raw 141)).take cap).length) ∧
   (∀ i : Fin 11, 2*(3*7^v) ≤ ((List.ofFn ((originalNodeFieldSuffix F 143).raw i)).take cap).length)
 
+/-- The final original Bell reply has positive width, so a complete
+guarded node requires all its literal prover steps. -/
+theorem originalCCZForestVisibleWidth_length (v : ℕ) (P : Prover) (send : Transcript → Str) (clock cap : ℕ)
+    (reply : Path P clock Rounds) (prior : Transcript)
+    (h : originalCCZForestVisibleWidth v (NativePacketPathFields.adaptive P send clock Rounds reply prior) cap) :
+    clock+154 ≤ P.steps.length := by
+  let F := NativePacketPathFields.adaptive P send clock Rounds reply prior
+  let last : Fin 11 := ⟨10,by decide⟩
+  have hLast := h.2 last
+  have hWidth : 2*(3*7^v) ≤ (F.step 153).outW.length := by
+    have hLen : ((List.ofFn (F.raw 153)).take cap).length ≤ (F.step 153).outW.length := by
+      rw [List.length_take,List.length_ofFn]
+      exact min_le_right _ _
+    exact (show 2*(3*7^v) ≤ ((List.ofFn (F.raw 153)).take cap).length from hLast).trans hLen
+  have hStep : 0 < (F.step 153).outW.length := (by positivity : 0 < 2*(3*7^v)).trans_le hWidth
+  by_contra hn
+  have hMissing : P.steps[clock+153]? = none := List.getElem?_eq_none (by omega)
+  dsimp only [F] at hStep
+  rw [NativePacketPathFields.adaptive_step P send clock Rounds reply prior 153 (by decide : 153 < Rounds),hMissing] at hStep
+  exact Nat.lt_irrefl 0 hStep
+
 /-- The strict clear weight uses the same normalized original parent
 as its selected low readout. The public selector is kept in a separate
 guard, so that it can be averaged against the original order tape. -/
@@ -235,6 +257,81 @@ theorem originalCCZForestHiddenOrder_average {Y : Type*} [AddCommMonoid Y] [Modu
   by_cases h : ∀ i j, member i j = orderedNativeUseMembers (useDecodedBit (label i j).2.2) (order i j)
   · simp only [if_pos h]
   · simp only [if_neg h]
+
+/-- The clear weight of one complete original visible and hidden
+prefix is the product of the normalized low weights on that actual
+trajectory. Its independent private order guards are charged by the
+chronological selector mean. -/
+def originalCCZForestHiddenWeight (H : Type) (base : H → Clear R) (initialWeight : H → ℝ)
+    (fallback : RegisterBasis v 3 → ℂ) :
+    (k : ℕ) → (p : Visible v P start k) →
+      OriginalCCZForestHiddenPrefix split tracks start gates reports cap leaf initial R.π H k p → ℝ
+  | 0, (), z => initialWeight z
+  | k+1, (p,a), z =>
+    if hk : k < R.nodes then
+      originalCCZForestHiddenWeight H base initialWeight fallback k p z.1 *
+        originalCCZForestHiddenLowWeight split tracks start gates reports cap leaf initial H base fallback k hk p a z.1
+          (chosenRefinement split tracks start gates reports cap leaf initial R.π H k p a hk z)
+    else 0
+
+/-- The total original clear trajectory weight stays at most one at
+each fixed visible prefix and private code. -/
+theorem originalCCZForestHiddenWeight_subprobability (H : Type) [Fintype H] (base : H → Clear R)
+    (hBase : ∀ h, R.OriginalCCZForestClearInvariant leaf 0 (base h))
+    (initialWeight : H → ℝ) (hInitial : (∀ h, 0 ≤ initialWeight h) ∧ ∑ h, initialWeight h ≤ 1)
+    (fallback : RegisterBasis v 3 → ℂ) (hFallback : nativePlainMass fallback = 1)
+    (k : ℕ) (hk : k ≤ R.nodes) (p : Visible v P start k) :
+    let weight := originalCCZForestHiddenWeight split tracks start gates reports cap leaf initial H base initialWeight fallback k p
+    (∀ z, 0 ≤ weight z) ∧ ∑ z, weight z ≤ 1 := by
+  induction k with
+  | zero =>
+    rcases p with ⟨⟩
+    exact hInitial
+  | succ k ih =>
+    obtain ⟨p,a⟩ := p
+    have hk' : k < R.nodes := hk
+    let Hp := OriginalCCZForestHiddenPrefix split tracks start gates reports cap leaf initial R.π H k p
+    let F := fields split tracks start gates reports cap leaf initial k p a hk'
+    let Z := OriginalCCZNodeRefinement split tracks R.π cap F (raw (v := v) cap F) (bad leaf k hk')
+    let instZ : Fintype Z := inferInstanceAs (Fintype (OriginalCCZNodeRefinement split tracks R.π cap F (raw (v := v) cap F) (bad leaf k hk')))
+    let I := if h : k < R.nodes then
+      let F := fields split tracks start gates reports cap leaf initial k p a h
+      OriginalCCZNodeRefinement split tracks R.π cap F (raw (v := v) cap F) (bad leaf k h)
+      else Unit
+    letI : Fintype I := by
+      unfold I
+      split <;> infer_instance
+    let W (h : Hp) := originalCCZForestHiddenWeight split tracks start gates reports cap leaf initial H base initialWeight fallback k p h
+    let Wlocal (h : Hp) (z : Z) := originalCCZForestHiddenLowWeight split tracks start gates reports cap leaf initial H base fallback
+      k hk' p a h z
+    let e : I ≃ Z := Equiv.cast (dif_pos hk')
+    let Hn := OriginalCCZForestHiddenPrefix split tracks start gates reports cap leaf initial R.π H (k+1) (p,a)
+    let eProd : Hn ≃ Hp × I := Equiv.refl (Hp × I)
+    let weight (z : Hn) := originalCCZForestHiddenWeight split tracks start gates reports cap leaf initial H base initialWeight fallback (k+1) (p,a) z
+    obtain ⟨hW,hWsum⟩ := ih hk'.le p
+    have hLocal (h : Hp) := originalCCZForestHiddenLowWeight_subprobability split tracks start gates reports cap leaf initial
+      H base hBase fallback hFallback k hk' p a h
+    change (∀ z : Hn, 0 ≤ weight z) ∧ _
+    have hProduct (z : Hp × I) :
+        originalCCZForestHiddenWeight split tracks start gates reports cap leaf initial H base initialWeight fallback (k+1) (p,a) z =
+          W z.1 * Wlocal z.1 (e.toFun z.2) := by
+      simp only [originalCCZForestHiddenWeight,dif_pos hk',W,Wlocal,e,chosenRefinement]
+      rfl
+    refine ⟨?_,?_⟩
+    · intro z
+      change 0 ≤ weight z
+      rw [show weight z = _ from hProduct (eProd.toFun z)]
+      exact mul_nonneg (hW (eProd.toFun z).1) ((hLocal (eProd.toFun z).1).1 (e.toFun (eProd.toFun z).2))
+    let weightProd (z : Hp × I) := originalCCZForestHiddenWeight split tracks start gates reports cap leaf initial H base initialWeight fallback (k+1) (p,a) z
+    have hSum : (∑ z : Hn, weight z) = ∑ z : Hp × I, weightProd z := Fintype.sum_equiv eProd _ _ fun _ => rfl
+    change (∑ z : Hn, weight z) ≤ 1
+    rw [hSum,Fintype.sum_prod_type]
+    have hReindex (h : Hp) := @Fintype.sum_equiv I Z ℝ inferInstance instZ inferInstance e
+      (fun z : I => Wlocal h (e.toFun z)) (fun z : Z => Wlocal h z) (fun _ => rfl)
+    refine (Finset.sum_le_sum fun h _ => ?_).trans hWsum
+    simp only [weightProd,hProduct,← Finset.mul_sum]
+    rw [hReindex h]
+    exact (mul_le_mul_of_nonneg_left (hLocal h).2 (hW h)).trans_eq (mul_one _)
 
 end
 

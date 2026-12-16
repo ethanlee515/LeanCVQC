@@ -66,6 +66,19 @@ def originalCCZForestVisibleStep
     R.OriginalCCZForestVisibleState P :=
   originalCCZForestVisibleAt split tracks start gates reports cap leaf k (R.literalForestNodeEquiv.symm ⟨k,hk⟩) state cell
 
+theorem originalCCZForestVisibleStep_member
+    (split : Fin 8 ≃ Fin 4 ⊕ Fin 4) (tracks : Fin 4 ≃ Bool × Fin 2)
+    (start gates reports cap : ℕ) (leaf : Leaf R) (k : ℕ) (hk : k < R.nodes)
+    (state : R.OriginalCCZForestVisibleState P) (cell : OriginalCCZVisibleCell v P start k) :
+    let address := R.literalForestNodeEquiv.symm ⟨k,hk⟩
+    (originalCCZForestVisibleStep split tracks start gates reports cap leaf k hk state cell).member =
+      currentMember R state.member address.1 address.2 cell.2.1 := by
+  intro address
+  change (originalCCZForestVisibleAt split tracks start gates reports cap leaf k address state cell).member = _
+  obtain ⟨j,node⟩ := address
+  obtain ⟨raw,pick,q,s,d,i,l,a⟩ := cell
+  rfl
+
 /-- Compose the original visible steps in child-first forest order. -/
 def originalCCZForestVisibleState
     (split : Fin 8 ≃ Fin 4 ⊕ Fin 4) (tracks : Fin 4 ≃ Bool × Fin 2)
