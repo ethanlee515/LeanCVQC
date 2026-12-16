@@ -29,6 +29,15 @@ theorem originalNodeSelectedOrderEquiv_match (b : UseLabels) (u : Order) :
   intro i
   exact congrFun ((originalNodeSelectedOrderEquiv b).apply_symm_apply u).symm i
 
+theorem originalNodeSelectedOrderEquiv_iff (b : UseLabels) (u o : Order) :
+    (∀ i, u i = orderedNativeUseMembers (useDecodedBit (b i).2.2) (o i)) ↔
+      o = (originalNodeSelectedOrderEquiv b).symm u := by
+  constructor
+  · intro h
+    exact (originalNodeSelectedOrderEquiv b).eq_symm_apply.mpr (funext h).symm
+  · rintro rfl
+    exact originalNodeSelectedOrderEquiv_match b u
+
 private theorem originalNodeSelectedOrder_sum {B Y : Type*} [Fintype B] [AddCommMonoid Y]
     (labels : B → UseLabels) (read : Order → B → Order → Y) :
     (∑ o : Order, ∑ u : Order, ∑ b : B,
@@ -41,13 +50,7 @@ private theorem originalNodeSelectedOrder_sum {B Y : Type*} [Fintype B] [AddComm
   rw [Finset.sum_comm]
   apply Finset.sum_congr rfl
   intro b _
-  have hCheck (o : Order) : (∀ i, u i = orderedNativeUseMembers (useDecodedBit (labels b i).2.2) (o i)) ↔ o = (E b).symm u := by
-    constructor
-    · intro h
-      exact (E b).eq_symm_apply.mpr (funext h).symm
-    · rintro rfl
-      exact originalNodeSelectedOrderEquiv_match (labels b) u
-  simp only [hCheck]
+  simp only [originalNodeSelectedOrderEquiv_iff]
   exact (Finset.sum_eq_single_of_mem ((E b).symm u) (Finset.mem_univ _)
     (f := fun o => if o = (E b).symm u then read u b o else 0)
     (fun o _ ho => if_neg ho)).trans (if_pos rfl)
@@ -74,10 +77,26 @@ theorem originalNodeSelectedOrder_mean_le {B : Type*} [Fintype B] (labels : B �
   apply mul_le_mul_of_nonneg_left _ (by positivity)
   exact Finset.sum_le_sum fun u _ => Finset.sum_le_sum fun b _ => hCharge u b _
 
+/-- At a fixed disclosed member, each strict decoded term contributes
+on exactly one current order sample. -/
+theorem originalNodeFixedMember_orderMean_le {B : Type*} [Fintype B] (labels : B → UseLabels)
+    (member : Order) (read : B → Order → ℝ) (charge : B → ℝ)
+    (hCharge : ∀ b o, read b o ≤ charge b) :
+    (Fintype.card Order : ℝ)⁻¹ * (∑ o : Order, ∑ b : B,
+      if ∀ i, member i = orderedNativeUseMembers (useDecodedBit (labels b i).2.2) (o i) then read b o else 0) ≤
+      (Fintype.card Order : ℝ)⁻¹ * ∑ b : B, charge b := by
+  apply mul_le_mul_of_nonneg_left _ (by positivity)
+  rw [Finset.sum_comm]
+  refine Finset.sum_le_sum fun b _ => ?_
+  simp only [originalNodeSelectedOrderEquiv_iff]
+  let o := (originalNodeSelectedOrderEquiv (labels b)).symm member
+  rw [Finset.sum_eq_single_of_mem o (Finset.mem_univ _) (fun t _ ht => if_neg ht),if_pos rfl]
+  exact hCharge b o
+
 /-- A complete strict clear refinement fixes exactly one original
 private order per executed node. The uniform cost of a fixed disclosed
 member history is the product of those independent probabilities. -/
-theorem originalForestSelectedOrder_mean {K Y : Type*} [Fintype K] [AddCommMonoid Y] [Module ℂ Y]
+theorem originalForestSelectedOrder_mean {K Y : Type*} [Fintype K] [DecidableEq K] [AddCommMonoid Y] [Module ℂ Y]
     (labels : K → UseLabels) (member : K → Order) (read : (K → Order) → Y) :
     let selected (i : K) := (originalNodeSelectedOrderEquiv (labels i)).symm (member i)
     ((Fintype.card Order : ℂ)⁻¹)^(Fintype.card K) • read selected =
