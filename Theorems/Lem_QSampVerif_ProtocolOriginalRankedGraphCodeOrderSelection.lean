@@ -94,6 +94,14 @@ private theorem rows_eq {p : List MBQCCopyPlan} (x y : Rows p)
   obtain rfl := Fin.ext hCopy
   exact congrArg (Sigma.mk i) (Fin.ext hRow)
 
+/-- Pull back a selected row from one reference roster and carry it
+through the common master chart to another roster. -/
+theorem mbqcOriginalRosterGeometryRows_pullback {p q q' : List MBQCCopyPlan}
+    (h : p.map MBQCCopyPlan.dimensions = q.map MBQCCopyPlan.dimensions)
+    (h' : p.map MBQCCopyPlan.dimensions = q'.map MBQCCopyPlan.dimensions) (a : Rows q) :
+    mbqcOriginalRosterGeometryRows h' ((mbqcOriginalRosterGeometryRows h).symm a) =
+      mbqcOriginalRosterGeometryRows (h.symm.trans h') a := rows_eq _ _ rfl rfl
+
 private theorem terminalByLeaf_geometry {v d bits base ambient start start' gates reports : ℕ}
     {π π' : Equiv.Perm (Fin (3*7^v))} {jobs : List PreparationTreeKind} {tapes tapes' keys keys' : List Str}
     (R : FourRosterReplay v d bits base ambient start gates reports π jobs tapes keys)
