@@ -165,6 +165,11 @@ theorem OriginalForestActualFamily.highCell_eq_zero_of_short
   refine if_neg fun h => (Nat.not_le_of_gt hShort) ?_
   exact NativeCCZRun.originalCCZForestVisibleWidth_length (V lam C) P _ _ _ a common h.1
 
+theorem OriginalForestActualFamily.highCell_eq_zero_of_no_bad
+    (hBad : R.originalCCZNodeBadIndex leaf j node = none) :
+    OriginalForestActualFamily.highCell spec member j node A Q common G clear fresh retired blank leaf a m q s d = 0 := by
+  simp only [OriginalForestActualFamily.highCell,hBad,originalCCZNodeLow,not_true,and_false,if_false]
+
 /-- The stopped mass is the sum of the actual original selected high
 cells in the disclosure order used by the literal budget. -/
 theorem OriginalForestActualFamily.highRead_total :

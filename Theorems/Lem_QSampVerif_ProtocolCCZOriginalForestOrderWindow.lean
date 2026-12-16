@@ -126,6 +126,43 @@ theorem originalCCZForestDecodedOrderWindow_eq_off_current {lam ambient : ℕ} {
     change (E (E.symm ((originalCCZForestOrderWindow hk).symm (p,u,f)))) r i g = _ at h
     simpa only [E.apply_symm_apply] using h.symm
   rw [hValue,hValue,originalCCZForestOrderWindow_symm_eq_off_current hk p o o' f r hr]
+
+/-- The reassembled current order field is exactly what the actual
+controller reads at this chronological node. -/
+theorem originalCCZForestDecodedOrderWindow_current {lam ambient : ℕ} {C : TargetCircuit}
+    (R : NativeCCZRun (V lam C) (D lam C) ambient) (hJobs : R.jobs = protocolPreparationJobs lam C)
+    (k : ℕ) (hk : k < R.nodes) (p : Fin k → Order) (o : Order) (f : Fin (R.nodes-(k+1)) → Order)
+    (target : TargetCCZIndex lam C × Fin 3 → Bool) (other : OriginalForestTargetOrderOtherJobs lam C → Bool)
+    (i : Fin 14) (g : Fin 3) :
+    let address := R.literalForestNodeEquiv.symm ⟨k,hk⟩
+    let M := originalForestTargetDecodedOrderFields lam C
+    let F := (R.originalCCZForestChronologicalOrders hJobs).symm ((originalCCZForestOrderWindow hk).symm (p,o,f))
+    (List.ofFn (M.symm (F,target,other))).getD
+      (cczUseControlJob (firstNodeJob (R.rootAt address.1).before address.2) i g) false = o i g := by
+  intro address M F
+  let j := (targetOriginalCCZRootEquiv R hJobs).symm address.1
+  let t := originalForestCCZOrderJob lam C (j,address.2,i,g)
+  let coord := (originalCCZForestOrderWindow hk).symm (p,o,f)
+  have hj : targetOriginalCCZRootEquiv R hJobs j = address.1 := (targetOriginalCCZRootEquiv R hJobs).apply_symm_apply _
+  have ha := originalForestCCZOrderJob_native R hJobs j address.2 i g
+  rw [hj] at ha
+  rw [ha]
+  change (List.ofFn (M.symm (F,target,other))).getD t.val false = _
+  rw [List.getD_eq_getElem _ _ (by rw [List.length_ofFn]; exact t.isLt),List.getElem_ofFn]
+  have hKey := (originalForestTargetDecodedOrderFields_reads lam C (M.symm (F,target,other))).1 (j,address.2,i,g)
+  rw [show originalForestTargetDecodedOrderFields lam C (M.symm (F,target,other)) = (F,target,other) from M.apply_symm_apply _] at hKey
+  change F (j,address.2,i,g) = M.symm (F,target,other) t at hKey
+  rw [← hKey]
+  have hr : R.literalForestNodeEquiv (targetOriginalCCZRootEquiv R hJobs j,address.2) = ⟨k,hk⟩ := by
+    rw [hj]
+    exact R.literalForestNodeEquiv.apply_symm_apply _
+  have hi := R.originalCCZForestChronologicalOrders_at hJobs F j address.2 i g
+  rw [hr] at hi
+  have hOrder : R.originalCCZForestChronologicalOrders hJobs F = coord := (R.originalCCZForestChronologicalOrders hJobs).apply_symm_apply _
+  rw [hOrder] at hi
+  have hCoord := originalCCZForestOrderWindow_current hk coord
+  rw [show originalCCZForestOrderWindow hk coord = (p,o,f) from (originalCCZForestOrderWindow hk).apply_symm_apply _] at hCoord
+  exact hi.symm.trans (congrFun (congrFun hCoord.symm i) g)
 /-- The original finite tape mean over a literal window can retain an
 arbitrary dependence on each of the three independent order fields. -/
 theorem originalCCZForestOrderWindow_average {Y : Type*} [AddCommMonoid Y] [Module ℂ Y]
