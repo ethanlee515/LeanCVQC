@@ -1,12 +1,22 @@
-import Definitions.Def_QSampVerif_ClassicalVerifier
-import Definitions.Def_QSampVerif_QDistinguisher
-import Definitions.Def_QSampVerif_IsSubexpQFHE
+import Theorems.Lem_QSampVerif_ProtocolNativeOriginalForestInputs
+import Theorems.Lem_QSampVerif_ProtocolNativeOriginalGraphProfileLowTail
+import Theorems.Lem_QSampVerif_ProtocolNativeOriginalGraphLowTailCentered
+import Theorems.Lem_QSampVerif_ProtocolNativeOriginalHonestPair
+import Theorems.Lem_QSampVerif_ProtocolNativeOriginalFinal
+import Theorems.Lem_QSampVerif_ProtocolNativePristineRankComparison
+import Theorems.Lem_QSampVerif_ProtocolNativePristinePhysicalCentered
+import Theorems.Lem_QSampVerif_ProtocolNativePristineRankedSourceAdvice
+import Theorems.Lem_QSampVerif_ProtocolOriginalRankedGraphRosterChart
+import Theorems.Lem_QSampVerif_ProtocolOriginalRankedGraphRecordedSource
 
 set_option autoImplicit false
+set_option maxHeartbeats 3800000
+set_option cleanup.letToHave false
+set_option maxRecDepth 12000
 
 namespace QSampVerif
 
-open QAlgorithms QAlgorithms.Complexity
+open QAlgorithms QAlgorithms.Complexity HNTest.NativeMeasurement NativeFixedTranscript RealCompilerLayout
 
 /-- Chung, Cojocaru, Lee, Lin, *Classical Verification of Quantum Sampling with Negligible
 Error*, STOC 2027 submission (held version, sha256 dbc19d8f…7ee7), Theorem 14.5 (Classical
@@ -36,6 +46,69 @@ theorem theorem_14_5 :
       (∀ q : Polynomial ℕ, ∃ lam₀ : ℕ, ∀ lam : ℕ, lam₀ ≤ lam → ∀ C : TargetCircuit, C.Valid →
         ∀ P : Prover, P.size ≤ q.eval (lam + C.encode.length) →
         ∀ D : QDistinguisher, D.size ≤ q.eval (lam + C.encode.length) →
-          advantage D (outDist V P lam C) (idealDist V P lam C) ≤ Real.exp (-(c * lam))) := by sorry
+          advantage D (outDist V P lam C) (idealDist V P lam C) ≤ Real.exp (-(c * lam))) := by
+  rintro ⟨S,hS⟩
+  let split : Fin 8 ≃ Fin 4 ⊕ Fin 4 := (finSumFinEquiv : Fin 4 ⊕ Fin 4 ≃ Fin (4 + 4)).symm
+  let tracks : Fin 4 ≃ Bool × Fin 2 :=
+    (finProdFinEquiv : Fin 2 × Fin 2 ≃ Fin 4).symm.trans (finTwoEquiv.prodCongr (Equiv.refl _))
+  let reference : HNTest.Question 9 := .basis (.pure HNTest.Z)
+  have hRef : reference.jointSize ≤ 3 := by decide
+  obtain ⟨b,η,hPositive,hEta,hPower,front,beforeCCZ,prior,V,Pprep,P,suffix,setup,offset,config,encodeSource,
+    geometry,physicalBase,bank,retained,family,decode,M,alphabet,hHonest,hFrontPPT,hV,hPrepQPT,hPQPT,hMsg,hCoin,hFit,
+    hFront,hAuth,hCCZ,hFourQuotient,hCCZQuotient,hLayout,hImpl,hWidth,hNext,hComplete,hActors,hTargetQuotient,hSource,
+    hProjected,hLabels,hFinish,hBell,hReplyBell,hFour,hDecoder,hAccept,hAcceptPrior,hPriorClock,context,seed,hContext,
+    hSeed,hTargetActor,hPriorMsg,hPriorNext,hRuntime,hDecoded⟩ := protocolNativeOriginalHonestPair hS split tracks
+  have hClock (lam : ℕ) (C : TargetCircuit) := (hActors lam C).2.1
+  refine finalProtocol_of_originalNativeSignedOutput hFront hV hPQPT hFit hClock hHonest
+    (protocolNativeSignedOutputBound_of_pristineRankCentered hS.1 hFront hProjected hSource hReplyBell
+      hFrontPPT hV hFit hMsg hCoin hAccept hNext hClock hWidth reference hRef hEta hPower ?_)
+  intro polynomial
+  obtain ⟨stageThreshold,hStage⟩ := protocolNativePristineRankedSourceAdvice_eventually hFront hFrontPPT hMsg hEta hPower
+  obtain ⟨sourceThreshold,hCentered⟩ := protocolNativePristineCenteredAt_eventually_of_profileCells
+    hS.1 hFront hProjected hSource hDecoded hFrontPPT hMsg hAccept hNext reference hRef hEta hPower polynomial
+  refine ⟨max stageThreshold sourceThreshold,?_⟩
+  intro lam C hTime hCircuit attacker hSize
+  change ProtocolNativePristineCenteredAt S b V suffix offset family lam C attacker reference
+  let x := commonInput lam C
+  have hClockAt : V.rounds x = prior.rounds x + (targetReadRounds lam C).length := by
+    rw [hClock lam C,hPriorClock lam C]
+    unfold protocolThroughTargetRounds
+    omega
+  have hTimeAt : front.rounds x ≤ prior.rounds x := by
+    change front.rounds (commonInput lam C) ≤ prior.rounds (commonInput lam C)
+    rw [hPriorClock lam C]
+    omega
+  refine protocolNativePristineCenteredAt_of_fittingReplies hFront hAuth hLayout hCCZ hPriorMsg
+    (hPriorMsg.symm.trans hMsg) hContext hSeed hRuntime hSource attacker lam C hCircuit reference
+    (hPriorClock lam C) hClockAt (hAccept lam C) (hAcceptPrior lam C) ?_
+  intro hOutput hReplies
+  apply hCentered lam C ((le_max_right _ _).trans hTime) attacker hSize hTimeAt hClockAt (hAcceptPrior lam C)
+  intro T hT f majority q word
+  let decode (s : Str) := nativeOutputWord (compiledTargetCircuit lam C).outW.length (some s)
+  have records (roster : OriginalRankedGraphCoins lam C) := protocolNativePristineCanonicalRawCell_recorded
+    hFront hAuth hLayout hCCZ hFourQuotient hCCZQuotient hTargetQuotient hPriorMsg hMsg
+    (fun lam C => ⟨hPriorClock lam C,hClock lam C⟩) hNext hPriorNext hAcceptPrior
+    attacker lam C decode (protocolNativePristineRankedRosterTape lam C (offset x).length roster) reference q True true true
+  have ready := hStage lam C ((le_max_left _ _).trans hTime)
+  have fourParts := hFour
+  obtain ⟨reveal,fourContext,bounds,send,check,fourSend,fourCheck,terminalSend,terminalCommand,
+    hCB,hFourState,hRoute,hTerminal,hTerminalRoute,hFourContext,hFourFit,hFourBounds,hReveal⟩ := fourParts
+  have hBeforeMsg : prior.msgBound = beforeCCZ.msgBound := hCCZ.2.2.2.2.2
+  have hVerBeforeMsg : V.msgBound = beforeCCZ.msgBound := hPriorMsg.trans hBeforeMsg
+  have hBeforeFrontMsg : beforeCCZ.msgBound = front.msgBound := hVerBeforeMsg.symm.trans hMsg
+  let Inputs (B : Prover) := protocolNativeOriginalForest_inputs hFront hAuth hLayout hCCZ hPriorMsg
+    (hPriorMsg.symm.trans hMsg) hFour hContext hSeed hRuntime lam C hCircuit.1 B (hPriorNext lam C)
+    (hAccept lam C) (hAcceptPrior lam C) (hPriorClock lam C)
+  let slots := protocolFourSlots_fit lam C
+  let hDepth := (originalNativeForest_depths lam C).2
+  let runtime := Classical.choice (Inputs attacker).2.2.2
+  have hLow : ProtocolNativeOriginalGraphLowTailSpec (S := S) (b := b) (front := front) (prior := prior)
+      (V := V) (suffix := suffix) (family := family) hLayout lam C :=
+    protocolNativeOriginalGraphLowTail_centered hLayout lam C (originalNativeForest_depths lam C).1
+    (fun B => (Inputs B).1) slots hDepth (fun B => (Inputs B).2.1)
+    (hAccept lam C) (hAcceptPrior lam C) (Inputs attacker).2.2.1 (hPriorNext lam C)
+    (hPriorClock lam C) hClockAt runtime
+  exact protocolNativeOriginalGraphProfile_of_lowTail hFront hAuth hVerBeforeMsg hBeforeFrontMsg hFourContext hNext
+    hLayout attacker lam C reference T hT f majority q word records ready hLow
 
 end QSampVerif
