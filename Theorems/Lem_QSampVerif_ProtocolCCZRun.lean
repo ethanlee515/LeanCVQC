@@ -58,9 +58,23 @@ structure Root (j : Fin (cczRootJobIndices R.jobs).length) where
   keyDigits : ∀ d ∈ layout.keys,d.length ≤ 2
 
 noncomputable def rootAt (j : Fin (cczRootJobIndices R.jobs).length) : R.Root j :=
-  Classical.choice (by
-    obtain ⟨before,after,P,hJobs,hLength,hRoster,hDigits⟩ := R.rootLayout j
-    exact ⟨⟨before,after,P,hJobs,hLength,hRoster,hDigits⟩⟩)
+  let layout := R.rootLayout j
+  let before := layout.choose
+  let tail := layout.choose_spec
+  let after := tail.choose
+  let data := tail.choose_spec
+  let properties := data.choose_spec
+  ⟨before,after,data.choose,properties.1,properties.2.1,properties.2.2.1,properties.2.2.2⟩
+
+/-- Use the same original public ledger on a different private code
+and order tape. The typed root charts remain the chosen original charts. -/
+def withSecrets (π : Equiv.Perm (Positions v)) (orders : List Bool) (hLength : orders.length = R.roster.length) :
+    NativeCCZRun v depth ambient :=
+  { R with π := π, orders := orders, orderLength := hLength }
+
+theorem withSecrets_rootLayout (π : Equiv.Perm (Positions v)) (orders : List Bool)
+    (hLength : orders.length = R.roster.length) (j : Fin (cczRootJobIndices R.jobs).length) :
+    ((R.withSecrets π orders hLength).rootAt j).layout = (R.rootAt j).layout := rfl
 
 theorem address_bounds (round : ℕ) (h : round < R.horizon) :
     let a := cczDistillationRoundAddress depth round
