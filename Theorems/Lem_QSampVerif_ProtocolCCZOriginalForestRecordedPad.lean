@@ -34,6 +34,45 @@ theorem occupiedPadValue_at (p : Pads (R := R) (C := C) (lam := lam) (past := pa
 variable (L : OriginalCCZPhysicalBoundaryFamily R member past V x start gates reports split tracks lam C)
 variable (h : L.HasGeometry)
 
+/-- The recorded auxiliary pad is fixed by the genuine original
+occupied pad assignment on the common job ledger. -/
+theorem replayBlock_recordedAux_of_jobs
+    (hSlots : ∀ k : PreparationTreeKind,6*k.resourceRows v ≤ gates ∧ 3*k.resourceRows v ≤ reports)
+    (p : Pads (R := R) (C := C) (lam := lam) (past := past) (member := member)) (j : Roots R)
+    (node : CCZTreeNode depth) (hFuture : node ∈ R.originalCCZTreeRest past j) (a : CCZNodeAuxPacket) :
+    (R.originalCCZReplayBlock (L.witness p).layout L.originalJobs j).originalPacketPad (.inr (node,a))
+      (L.witness p).layout.keyDigits =
+    occupiedPadValue p (.inl (j,.inr (node,a))) := by
+  let W := L.witness p
+  let e := R.originalCCZRootIndexEquiv W.run (L.originalJobs.trans W.jobs.symm)
+  have hSame := R.originalCCZReplayBlock_sameLayout_jobs W.run W.layout L.originalJobs W.jobs gates reports hSlots j
+  have hRank := R.literalForestNodeEquiv_of_jobs W.run (L.originalJobs.trans W.jobs.symm) j node
+  have hFuture' : past ≤ (W.run.literalForestNodeEquiv (e j,node)).val := hRank ▸ (R.mem_originalCCZTreeRest_iff past j node).1 hFuture
+  let b : Slots (R := R) (C := C) (lam := lam) (past := past) (member := member) :=
+    ⟨.inl (j,.inr (node,a)),Or.inr ⟨node,hFuture,a,rfl⟩⟩
+  have hWord : W.physicalPad (L.fresh p) (.inl (e j,.inr (node,a))) = p b := L.pad p b
+  exact (hSame.2.1 (.inr (node,a))).trans
+    ((W.physicalPad_aux (L.fresh p) (e j) node hFuture' a).symm.trans
+      (hWord.trans (occupiedPadValue_at p b).symm))
+
+/-- The exact physical address of an original replay block follows
+from the genuine root placements on the common job ledger. -/
+theorem replayBlock_place_eq_of_places
+    (hSlots : ∀ k : PreparationTreeKind,6*k.resourceRows v ≤ gates ∧ 3*k.resourceRows v ≤ reports)
+    (p : Pads (R := R) (C := C) (lam := lam) (past := past) (member := member)) (j : Roots R)
+    (hPlace : let W := L.witness p
+      let e := R.originalCCZRootIndexEquiv W.run (L.originalJobs.trans W.jobs.symm)
+      (R.rootAt j).layout.place = (W.run.rootAt (e j)).layout.place) :
+    (R.originalCCZReplayBlock (L.witness p).layout L.originalJobs j).place = (R.rootAt j).layout.place := by
+  let W := L.witness p
+  let e := R.originalCCZRootIndexEquiv W.run (L.originalJobs.trans W.jobs.symm)
+  have hSame := R.originalCCZReplayBlock_sameLayout_jobs W.run W.layout L.originalJobs W.jobs gates reports hSlots j
+  have hNative : (W.run.originalCCZReplayBlock W.layout W.jobs (e j)).place = (W.run.rootAt (e j)).layout.place :=
+    (W.run.originalCCZReplayBlock W.layout W.jobs (e j)).place_eq_of_roster (W.run.rootAt (e j)).layout
+      ((W.layout.originalCCZBlock_roster (W.jobs.symm.trans (W.run.rootAt (e j)).jobsEq)).trans
+        (W.roster.trans (W.run.rootAt (e j)).rosterEq.symm))
+  exact hSame.1.trans (hNative.trans hPlace.symm)
+
 include h in
 /-- All original witnesses use one physical root placement in the common ledger. -/
 theorem replayBlock_place_eq

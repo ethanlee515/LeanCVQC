@@ -126,6 +126,46 @@ theorem originalForestTargetDecodedOrderFields_reads (lam : ℕ) (C : TargetCirc
     ∀ t, (originalForestTargetDecodedOrderFields lam C order).2.1 t = order (targetCCZOrderJob lam C t) :=
   ⟨fun _ => rfl,fun _ => rfl⟩
 
+/-- Reassembling a changed internal order field changes only the
+original preparation jobs addressed by those changed internal bits. -/
+theorem originalForestTargetDecodedOrderFields_eq_at (lam : ℕ) (C : TargetCircuit)
+    (l r : OriginalForestOrderControl lam C → Bool) (target : TargetControl lam C → Bool)
+    (other : OriginalForestTargetOrderOtherJobs lam C → Bool) (j : Fin (Jobs lam C).length)
+    (h : ∀ a, originalForestCCZOrderJob lam C a = j → l a = r a) :
+    (originalForestTargetDecodedOrderFields lam C).symm (l,target,other) j =
+      (originalForestTargetDecodedOrderFields lam C).symm (r,target,other) j := by
+  let E := originalForestTargetDecodedOrderFields lam C
+  let left := E.symm (l,target,other)
+  let right := E.symm (r,target,other)
+  by_cases hj : j ∈ Set.range (originalForestTargetOrderJobs lam C)
+  · obtain ⟨a,rfl⟩ := hj
+    rcases a with a | a
+    · have hL := (originalForestTargetDecodedOrderFields_reads lam C left).1 a
+      have hR := (originalForestTargetDecodedOrderFields_reads lam C right).1 a
+      change (E left).1 a = left (originalForestCCZOrderJob lam C a) at hL
+      change (E right).1 a = right (originalForestCCZOrderJob lam C a) at hR
+      have hl : E left = (l,target,other) := E.apply_symm_apply _
+      have hr : E right = (r,target,other) := E.apply_symm_apply _
+      rw [hl] at hL
+      rw [hr] at hR
+      exact hL.symm.trans ((h a rfl).trans hR)
+    · have hL := (originalForestTargetDecodedOrderFields_reads lam C left).2 a
+      have hR := (originalForestTargetDecodedOrderFields_reads lam C right).2 a
+      change (E left).2.1 a = left (targetCCZOrderJob lam C a) at hL
+      change (E right).2.1 a = right (targetCCZOrderJob lam C a) at hR
+      have hl : E left = (l,target,other) := E.apply_symm_apply _
+      have hr : E right = (r,target,other) := E.apply_symm_apply _
+      rw [hl] at hL
+      rw [hr] at hR
+      exact hL.symm.trans hR
+  · have hL : (E left).2.2 ⟨j,hj⟩ = left j := rfl
+    have hR : (E right).2.2 ⟨j,hj⟩ = right j := rfl
+    have hl : E left = (l,target,other) := E.apply_symm_apply _
+    have hr : E right = (r,target,other) := E.apply_symm_apply _
+    rw [hl] at hL
+    rw [hr] at hR
+    exact hL.symm.trans hR
+
 /-- Both separated order words are read by the original verifier on the canonical exact-rank encoding. -/
 theorem originalForestTargetDecodedOrderFields_encoded_read (lam : ℕ) (C : TargetCircuit) (pre : Str) :
     let slots := protocolPreparationCoinSlots lam C

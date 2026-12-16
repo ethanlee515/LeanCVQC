@@ -33,6 +33,30 @@ private theorem sameOriginalBlock {before after before' after' : List Preparatio
   obtain ⟨rfl,rfl⟩ := cczGlobalJobs_split_eq (left.symm.trans right) hLength
   exact ⟨rfl,fun _ => rfl,fun _ _ => rfl⟩
 
+/-- One accepted original layout keeps its own placement, pad and
+order records under the common typed ledger addresses. -/
+theorem originalCCZReplayBlock_sameLayout_jobs
+    (gates reports : ℕ) (hSlots : ∀ k : PreparationTreeKind,6*k.resourceRows v ≤ gates ∧ 3*k.resourceRows v ≤ reports)
+    (j : Roots R) :
+    let e := R.originalCCZRootIndexEquiv T (hR.trans hT.symm)
+    let P := R.originalCCZReplayBlock B hR j
+    let Q := T.originalCCZReplayBlock B hT (e j)
+    P.place = Q.place ∧
+      (∀ a, P.originalPacketPad a B.keyDigits = Q.originalPacketPad a B.keyDigits) ∧
+      (∀ n a, P.auxOriginalOrder gates reports B.keyDigits hSlots n a =
+        Q.auxOriginalOrder gates reports B.keyDigits hSlots n a) := by
+  intro e P Q
+  have hJobs := hR.trans hT.symm
+  have hKeys : (cczRootJobIndices R.jobs)[j.val]? = (cczRootJobIndices T.jobs)[(e j).val]? := by
+    have he : (e j).val = j.val := rfl
+    rw [he]
+    exact congrArg (fun jobs => (cczRootJobIndices jobs)[j.val]?) hJobs
+  have hLength : (R.rootAt j).before.length = (T.rootAt (e j)).before.length := by
+    rw [List.getElem?_eq_getElem j.isLt,List.getElem?_eq_getElem (e j).isLt] at hKeys
+    exact (R.rootAt j).prefixLength.trans ((Option.some.inj hKeys).trans (T.rootAt (e j)).prefixLength.symm)
+  exact sameOriginalBlock B (hR.symm.trans (R.rootAt j).jobsEq) (hT.symm.trans (T.rootAt (e j)).jobsEq)
+    hLength gates reports hSlots
+
 /-- Reading one original accepted layout with another common ledger
 keeps exactly its own packet coordinates, recorded pads and orders. -/
 theorem originalCCZReplayBlock_sameLayout

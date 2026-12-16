@@ -79,10 +79,14 @@ theorem pureNodeOutside_supported {before after : List PreparationTreeKind}
 
 /-- Every original passive pad word acts on the same normalized plain
 outside column and the same retired reference, on the disclosed chart. -/
-theorem pureNodeOutside_uniform
+theorem pureNodeOutside_uniform_of_recorded
     (L : OriginalCCZPhysicalBoundaryFamily R member (rank R j node) V x start gates reports split tracks lam C)
-    (geometry : L.HasGeometry) (seed : Pads R member lam C (rank R j node))
+    (seed : Pads R member lam C (rank R j node))
     (hSlots : ∀ k : PreparationTreeKind,6*k.resourceRows v ≤ gates ∧ 3*k.resourceRows v ≤ reports)
+    (hBlock : ∀ p i, (R.originalCCZReplayBlock (L.witness p).layout L.originalJobs i).place = (R.rootAt i).layout.place)
+    (hAux : ∀ p i n, n ∈ R.originalCCZTreeRest (rank R j node) i → ∀ a : CCZNodeAuxPacket,
+      (R.originalCCZReplayBlock (L.witness p).layout L.originalJobs i).originalPacketPad (.inr (n,a))
+        (L.witness p).layout.keyDigits = occupiedPadValue p (.inl (i,.inr (n,a))))
     (clear : Root R → MagicSource depth → RegisterBasis v 3 → ℂ)
     (order : TargetCCZIndex lam C → Fin 3 → Bool) (fresh : Fresh v lam ambient C)
     (retired : Root R → QState ambient) (blank : QState ambient)
@@ -137,11 +141,11 @@ theorem pureNodeOutside_uniform
         (replayBlock_auxOrder_eq L hSlots p seed i (hOrder p) n.1 z)
     · rfl
   have hTree (i : Root R) q u : place (.inl (i,q),u) = (R.originalCCZReplayBlock A L.originalJobs i).place (q,u) := by
-    rw [replayBlock_place_eq L geometry hSlots p i]
+    rw [hBlock p i]
     exact hPlace i q u
   have hCipher := R.originalCCZForestPreparedOutsideProduct_cipher_at A L.originalJobs (code p) member j node gates reports
     hSlots clear order fresh place hTree hFresh (occupiedPadValue p)
-    (fun i n hn z => (replayBlock_recordedAux L geometry hSlots p i n hn z).symm) x
+    (fun i n hn z => (hAux p i n hn z).symm) x
   dsimp only at hCipher
   have hPhi : R.originalCCZForestOutsideClearProduct member j node old = φ :=
     congrArg (R.originalCCZForestOutsideClearProduct member j node) hGroups
@@ -149,6 +153,40 @@ theorem pureNodeOutside_uniform
   have hKet := R.originalCCZForestTreeOutsideKet_eq_groupProduct A L.originalJobs member j node gates reports hSlots
     clear (occupiedPadValue p) order fresh retired blank x
   exact hKet.trans (congrArg₂ (· * ·) hCipher.symm (hξ x).symm)
+
+/-- Every original passive pad word acts on the same normalized plain
+outside column and the same retired reference, on the disclosed chart. -/
+theorem pureNodeOutside_uniform
+    (L : OriginalCCZPhysicalBoundaryFamily R member (rank R j node) V x start gates reports split tracks lam C)
+    (geometry : L.HasGeometry) (seed : Pads R member lam C (rank R j node))
+    (hSlots : ∀ k : PreparationTreeKind,6*k.resourceRows v ≤ gates ∧ 3*k.resourceRows v ≤ reports)
+    (clear : Root R → MagicSource depth → RegisterBasis v 3 → ℂ)
+    (order : TargetCCZIndex lam C → Fin 3 → Bool) (fresh : Fresh v lam ambient C)
+    (retired : Root R → QState ambient) (blank : QState ambient)
+    (leaf : Root R → Fin (14^depth) → Bool)
+    (hClear : R.OriginalCCZForestClearInvariant leaf (rank R j node) clear)
+    (code : ∀ p, (L.witness p).layout.perm = flatTrapPermutation R.π)
+    (hOrder : ∀ p, FourRosterReplay.secrets (L.witness p).layout.tapes = FourRosterReplay.secrets (L.witness seed).layout.tapes)
+    (place : R.OriginalCCZForestSlot lam C × Fin (3*7^v) ↪ Fin ambient)
+    (hPlace : ∀ (i : Root R) a u, place (.inl (i,a),u) = (R.rootAt i).layout.place (a,u))
+    (hFresh : ∀ a u, place (.inr a,u) = fresh (a,u)) :
+    let k := rank R j node
+    let J := R.OriginalCCZForestOutside (lam := lam) (C := C) member j node
+    let all := R.originalCCZForestPlaceOn place (R.originalCCZForestSlots lam C k member)
+    let out := R.originalCCZForestPlaceOn place J
+    let ξ := R.originalCCZForestExterior all retired blank
+    let B := (L.witness seed).layout
+    let φ := R.originalCCZForestOutsideClearProduct member j node
+      (R.originalCCZForestPreparedOutsideGroup B L.originalJobs member j node gates reports hSlots clear order)
+    let key : (J → Pad (Positions v)) ≃ RegisterKeys v (R.originalCCZForestOutsideCount (lam := lam) (C := C) member j node) :=
+      Equiv.arrowCongr (R.originalCCZForestSlotsIndex J) (Equiv.refl _)
+    (∀ x : Qubits ambient, ξ (ambientPacketBasis all x).2 = (∏ i : Root R, retired i x) * blank x) →
+    nativePlainMass φ = 1 ∧ ∀ a x,
+      pureNodeOutside R member j node L seed hSlots clear order fresh retired blank a x =
+        (packetBankPadMatrix R.π (key a) *ᵥ φ) (ambientPacketBasis out x).1 * ξ (ambientPacketBasis all x).2 :=
+  pureNodeOutside_uniform_of_recorded R member j node L seed hSlots
+    (replayBlock_place_eq L geometry hSlots) (replayBlock_recordedAux L geometry hSlots)
+    clear order fresh retired blank leaf hClear code hOrder place hPlace hFresh
 
 end
 

@@ -36,6 +36,22 @@ variable (state : R.OriginalCCZForestVisibleState P) (blank : QState ambient) (p
 private abbrev rank := (R.literalForestNodeEquiv (j,node)).val
 private abbrev clock := start+rank R j node*Rounds
 
+/-- The literal next-boundary trace charge for one original raw reply
+and its Pauli records, before the private order and code average. -/
+def originalCCZForestLiteralHighCharge
+    (raw : Path P (clock R start j node) Rounds) (q : Mask v) (s : Syn v × Syn v) (d : OriginalDecoderPauliTape v) : ℝ :=
+  let k := rank R j node
+  let geom := R.originalCCZForestPlace B hJobs hRoster fresh hFresh
+  let members := currentMember R state.member j node pick
+  let Q := (R.rootAt j).layout
+  let all := R.originalCCZForestPlaceOn geom (R.originalCCZForestSlots lam C k members)
+  let advance := R.originalCCZForestPlaceOn geom (R.originalCCZForestSlots lam C (k+1) members)
+  let ξ := R.originalCCZForestExterior all state.retired blank
+  let cmd := Q.originalCCZSelectedNodeNext node (members j) split tracks (clock R start j node) gates reports cap
+  let fields := NativePacketPathFields.adaptive P cmd (clock R start j node) Rounds raw state.prior
+  ∑ i : Inactive v, ∑ l : SyndromeRetiredBank v,
+    Q.originalNodeLiteralPlacedCharge node (members j) split tracks cap fields q s d all advance ξ state.operator i l
+
 /-- Integrate all genuine literal raw and Pauli labels at a fixed original
 disclosure. The conditional clear weights can depend on the code. The
 pointwise input already averages the current private order. -/
@@ -123,6 +139,34 @@ theorem originalCCZForestLiteralFirstHigh_le (bad : Fin 14) (H : Code v → Type
   rw [hFactor,mul_left_comm ((Fintype.card (Code v) : ℝ)⁻¹) scale,
     ← mul_assoc,inv_mul_cancel₀ hScale.ne',one_mul] at h
   exact h
+
+/-- The disclosed original members collectively cost one reference
+budget. Each disclosed member already carries the matching private
+current-order rate. -/
+theorem originalCCZForestLiteralFirstHigh_allMembers_le (bad : Fin 14) (H : Code v → Type*) [∀ π, Fintype (H π)]
+    (weight : (π : Code v) → H π → ℝ)
+    (mass : Pick → Path P (clock R start j node) Rounds → Mask v → Syn v × Syn v → OriginalDecoderPauliTape v →
+      (π : Code v) → H π → ℝ)
+    (hWeight : ∀ π h, 0 ≤ weight π h) (hSum : ∀ π, (∑ h, weight π h) ≤ 1)
+    (hEmpty : ∀ m raw q s d π h, P.steps.length < clock R start j node+154 → mass m raw q s d π h = 0)
+    (hMass : ∀ m raw q s d π h, mass m raw q s d π h ≤ if originalNodeHighUnchecked v split bad q s d π then
+      (Fintype.card Pick : ℝ)⁻¹ * R.originalCCZForestLiteralHighCharge B hJobs hRoster fresh hFresh
+        split tracks start gates reports cap j node state blank m raw q s d
+      else 0) :
+    (Fintype.card (Code v) : ℝ)⁻¹ * (∑ m : Pick, ∑ raw, ∑ q, ∑ s, ∑ d, ∑ π, ∑ h, weight π h * mass m raw q s d π h) ≤
+      (2/3 : ℝ)^(3^v) * R.originalCCZForestVisibleBudget P (R.originalCCZForestPlace B hJobs hRoster fresh hFresh)
+        (rank R j node) state blank := by
+  let value := (2/3 : ℝ)^(3^v) * R.originalCCZForestVisibleBudget P (R.originalCCZForestPlace B hJobs hRoster fresh hFresh)
+    (rank R j node) state blank
+  have hMember (m : Pick) := R.originalCCZForestLiteralFirstHigh_le B hJobs hRoster fresh hFresh
+    split tracks start gates reports cap j node state blank m bad H weight (mass m) hWeight hSum (hEmpty m) (hMass m)
+  have hCard : (Fintype.card Pick : ℝ) ≠ 0 := by positivity
+  calc
+    _ ≤ ∑ _ : Pick, (Fintype.card Pick : ℝ)⁻¹ * value := by
+      rw [Finset.mul_sum]
+      exact Finset.sum_le_sum fun m _ => hMember m
+    _ = value := by
+      simp only [Finset.sum_const,nsmul_eq_mul,Finset.card_univ,← mul_assoc,mul_inv_cancel₀ hCard,one_mul]
 
 end
 
