@@ -183,6 +183,25 @@ theorem originalCCZForestVisibleStep_live_subset {lam : ℕ} {C : TargetCircuit}
   rw [hr] at hs
   simpa only [originalCCZForestVisibleStep,ha,originalCCZForestVisibleAt,member] using hs
 
+theorem originalCCZForestVisibleState_retired
+    (split : Fin 8 ≃ Fin 4 ⊕ Fin 4) (tracks : Fin 4 ≃ Bool × Fin 2)
+    (start gates reports cap : ℕ) (leaf : Leaf R) (initial : R.OriginalCCZForestVisibleState P)
+    (hRet : ∀ i : Roots R, (R.rootAt i).layout.TreeResidueSupported (initial.member i)
+      (R.originalCCZTreePrefix 0 i) (initial.retired i)) :
+    ∀ (k : ℕ), k ≤ R.nodes → ∀ p : OriginalCCZVisiblePrefix (OriginalCCZVisibleCell v P start) k,
+    let state := originalCCZForestVisibleState split tracks start gates reports cap leaf initial k p
+    ∀ i : Roots R, (R.rootAt i).layout.TreeResidueSupported (state.member i) (R.originalCCZTreePrefix k i) (state.retired i) := by
+  intro k
+  induction k with
+  | zero => intro _ p; rcases p with ⟨⟩; exact hRet
+  | succ k ih =>
+    intro hk p
+    obtain ⟨p,a⟩ := p
+    have hk' : k < R.nodes := hk
+    simpa only [originalCCZForestVisibleState,dif_pos hk'] using
+      originalCCZForestVisibleStep_retired split tracks start gates reports cap leaf k hk'
+        (originalCCZForestVisibleState split tracks start gates reports cap leaf initial k p) a (ih hk'.le p)
+
 end
 
 end QSampVerif.TriorthogonalCCZ.NativeCCZRun
