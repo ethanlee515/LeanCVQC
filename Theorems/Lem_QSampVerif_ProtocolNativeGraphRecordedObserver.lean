@@ -54,8 +54,9 @@ noncomputable def protocolNativeOriginalGraph_geometryRoster
 
 set_option linter.defProp false in
 /-- Use the actual original cut at every selected pad table of a fixed
-ranked source witness family. The same cut supplies the complete
-normalized Pauli and graph Fourier output. -/
+ranked source witness family. The observer represents every genuine
+accepted seed and supplies the complete normalized Pauli and graph
+Fourier output. -/
 noncomputable def protocolNativeGraphSourcePauliSeedReadout_originalRecords_onRoster {O Ref : Type*}
     [Fintype O] [DecidableEq O] [Fintype Ref] [DecidableEq Ref]
     {S : QFHEScheme} {b : ℕ} {front beforeCCZ prior V : ClassicalVerifier}
@@ -118,9 +119,14 @@ noncomputable def protocolNativeGraphSourcePauliSeedReadout_originalRecords_onRo
         (hFamily s).2.2.2.2.2.2.2 raw
       let hRead := protocolNativeGraphSourcePauliSeedReadout_originalRecords (Ref := Ref) front prior V P lam C stop bits p.side
         decode plans hCols w log priorLog R.originalRosterTerminalByLeaf hSeed hMessage hBell
-      hRead fun a edge terminal hAccepted =>
-        protocolNativeGraphSourceBellReadout_rawObserver (Ref := Ref) hFront hAuth hLayout hRun hFour hCCZ hTarget
-          hMsg hCap hClocks hNextFront hNextPrior hAcceptPrior P lam C referenceTape priorLog decode
-          R hCols edge terminal w log (msg,reply bell a) hFamily hAccepted
+      (show ∃ observe,
+        protocolNativeGraphOriginalRecordedObserverSupported (Ref := Ref) front prior V P lam C stop p.side
+          decode plans hCols w priorLog R.originalRosterTerminalByLeaf observe ∧
+        protocolNativeGraphOriginalRecordedObserverRepresents (Ref := Ref) front prior V P lam C stop p.side
+          decode plans hCols w priorLog R.originalRosterTerminalByLeaf observe ∧ _ from
+        hRead fun a edge terminal hAccepted =>
+          protocolNativeGraphSourceBellReadout_rawObserver (Ref := Ref) hFront hAuth hLayout hRun hFour hCCZ hTarget
+            hMsg hCap hClocks hNextFront hNextPrior hAcceptPrior P lam C referenceTape priorLog decode
+            R hCols edge terminal w log (msg,reply bell a) hFamily hAccepted)
 
 end QSampVerif.HNTest.NativeMeasurement
