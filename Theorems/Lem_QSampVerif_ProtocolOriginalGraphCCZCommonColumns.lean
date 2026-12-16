@@ -172,6 +172,26 @@ theorem originalRosterGraphCCZFault_onCommonChart {p : List MBQCCopyPlan} {K : �
       (master.transport_trans hL k)
   exact h.trans (congrArg (R.originalRosterGraphCCZFault marks) hPauli)
 
+/-- The original Four graph faults on the master record are common to
+all private rosters in the same disclosed selection. -/
+theorem originalRosterGraphFourFault_onCommonChart {p : List MBQCCopyPlan} {K : ℕ}
+    (master : MBQCOriginalRankedGraphRecord P p S cap start)
+    (L : FourRosterReplay v d bits base ambient sourceRounds gates reports π jobs tapes keys)
+    (R : FourRosterReplay v d bits base ambient sourceRounds' gates reports π' jobs tapes' keys')
+    (hL : p.map MBQCCopyPlan.dimensions = (Plans v d bits π jobs tapes).map MBQCCopyPlan.dimensions)
+    (hR : p.map MBQCCopyPlan.dimensions = (Plans v d bits π' jobs tapes').map MBQCCopyPlan.dimensions)
+    (hSelect : ∀ j, (L.originalRosterJobLeaves j).selected = (R.originalRosterJobLeaves j).selected)
+    (marks : Finset (Fin K)) :
+    L.originalRosterGraphFourFault marks (master.transport hL).pauli =
+      R.originalRosterGraphFourFault marks (master.transport hR).pauli := by
+  let k := hL.symm.trans hR
+  have h := L.originalRosterGraphFourFault_of_selection R hSelect k marks (master.transport hL).pauli
+  have hPauli : mbqcOriginalRosterGeometryPauli k (master.transport hL).pauli =
+      (master.transport hR).pauli :=
+    congrArg (fun r : MBQCOriginalRankedGraphRecord P (Plans v d bits π' jobs tapes') S cap start => r.pauli)
+      (master.transport_trans hL k)
+  exact h.trans (congrArg (R.originalRosterGraphFourFault marks) hPauli)
+
 end
 
 end QSampVerif.HNTest.NativeMeasurement.FourRosterReplay
