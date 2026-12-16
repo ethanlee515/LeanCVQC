@@ -55,14 +55,9 @@ theorem originalRankedGraphPositiveForestBound_of_hiddenSlices {A O S X : Type*}
   intro _ _ Discard raw D record copies rows cipher decoded discarded left right polarized keep slice hSlice
   unfold originalRankedGraphPositiveForestBound
   intro raw' record' copies' cipher' left' right' keep' read phase N vec
-  have hNorm (x : X) (i : Fin p.length) : ‖polarized phase x i‖ ≤ 1 := by
-    have hLeft : ‖left x i‖ ≤ 1 := (record x).copyVector_norm_le (cell x).columns leftFrame (cell x).left (copies x i)
-    have hRight : ‖right x i‖ ≤ 1 := (record x).copyVector_norm_le (cell x).columns rightFrame (cell x).right (copies x i)
-    unfold polarized copywisePolarizedVector
-    by_cases hi : i ∈ support
-    · rw [dif_pos hi]
-      exact (vector_polarization (left x i) (right x i) hLeft hRight).2 _
-    · simpa only [dif_neg hi] using hLeft
+  have hNorm (x : X) (i : Fin p.length) : ‖polarized phase x i‖ ≤ 1 :=
+    (record x).polarizedRecordedCopyVector_norm_le (copies x) (cell x).columns (cell x).left (cell x).right
+      leftFrame rightFrame support phase i
   exact raw.transportedRecordedTensorRead_centered_of_hiddenSlices plans (fun x => (cell x).geometry)
     selected (fun x => (cell x).selected) hSelected keep (fun x => (cell x).guardedObserver f)
     (polarized phase) hNorm N target (2*err) (by positivity) (hSlice phase N)

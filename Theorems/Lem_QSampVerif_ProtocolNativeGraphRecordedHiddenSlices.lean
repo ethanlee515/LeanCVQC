@@ -55,6 +55,20 @@ def recordedTensorGatedClearMass
     fun j => mbqcOriginalTerminalMergedWord selected a y ⟨copies i,j⟩)
   if hd : pass d then if keep (strict.symm ⟨d,hd⟩) then bornWeight ψ else 0 else 0
 
+theorem recordedTensorGatedClearMass_nonneg
+    (r : MBQCOriginalRankedGraphRecord P p S cap start) (copies : J ≃ Fin p.length)
+    (selected : A ↪ Rows p) (keep : NativeFramedOutcomes r.width r.accepts 0 r.count → Prop)
+    (u : ∀ i : J, EuclideanSpace ℂ (r.RecordedCopyBasis (copies i)))
+    (d : MBQCOriginalDecodedWords r.width 0 r.count) (a : Drop selected → Bool) :
+    0 ≤ r.recordedTensorGatedClearMass copies selected keep u d a := by
+  simp only [recordedTensorGatedClearMass]
+  split
+  · split
+    · unfold bornWeight
+      positivity
+    · exact le_rfl
+  · exact le_rfl
+
 /-- The full decoded and discarded clear refinement is a
 subprobability on each original roster. -/
 theorem recordedTensorGatedClearMass_sum_le
@@ -87,6 +101,43 @@ theorem recordedTensorGatedClearMass_sum_le
     (Finset.sum_congr rfl fun d _ => hGroup d).trans (r.decodedWords_sum_gated keep weight).symm
   rw [hSum]
   exact r.recordedTensorSelectedClear_mass_le copies selected keep u hu
+
+/-- The same clear subprobability bound after carrying the private
+words to their common hidden-fiber indices. -/
+theorem recordedTensorGatedClearMass_reindexed_sum_le {D Z : Type*} [Fintype D] [Fintype Z]
+    (r : MBQCOriginalRankedGraphRecord P p S cap start) (copies : J ≃ Fin p.length)
+    (selected : A ↪ Rows p) (keep : NativeFramedOutcomes r.width r.accepts 0 r.count → Prop)
+    (u : ∀ i : J, EuclideanSpace ℂ (r.RecordedCopyBasis (copies i))) (hu : ∀ i, ‖u i‖ ≤ 1)
+    (decoded : D ≃ MBQCOriginalDecodedWords r.width 0 r.count) (discarded : Z ≃ (Drop selected → Bool)) :
+    (∑ d : D, ∑ a : Z, r.recordedTensorGatedClearMass copies selected keep u (decoded d) (discarded a)) ≤ 1 := by
+  let _ : Fintype (Drop selected) := Fintype.ofFinite _
+  let _ : DecidableEq (Drop selected) := Classical.decEq _
+  let weight := r.recordedTensorGatedClearMass copies selected keep u
+  calc
+    _ = ∑ d : MBQCOriginalDecodedWords r.width 0 r.count, ∑ a : Z, weight d (discarded a) := decoded.sum_comp _
+    _ = ∑ d : MBQCOriginalDecodedWords r.width 0 r.count, ∑ a : Drop selected → Bool, weight d a :=
+      Finset.sum_congr rfl fun d _ => discarded.sum_comp (weight d)
+    _ ≤ _ := r.recordedTensorGatedClearMass_sum_le copies selected keep u hu
+
+omit [Fintype J] in
+/-- Every local copy factor remains subnormalized in the exact
+four-phase polarization of the two original graph arms. -/
+theorem polarizedRecordedCopyVector_norm_le [DecidableEq J]
+    (r : MBQCOriginalRankedGraphRecord P p S cap start) (copies : J ≃ Fin p.length)
+    (columns : ∀ i : Fin p.length, 0 < p[i].shape.columns)
+    (left right : MBQCOriginalRosterCoherentSide P.n p S 0) (leftFrame rightFrame : ℕ → Bool)
+    (support : Finset J) (phase : support → Fin 4) (i : J) :
+    let a (j : J) := r.copyVector columns leftFrame left (copies j)
+    let b (j : J) := r.copyVector columns rightFrame right (copies j)
+    ‖copywisePolarizedVector support a b phase i‖ ≤ 1 := by
+  intro a b
+  have ha : ‖a i‖ ≤ 1 := r.copyVector_norm_le columns leftFrame left (copies i)
+  have hb : ‖b i‖ ≤ 1 := r.copyVector_norm_le columns rightFrame right (copies i)
+  unfold copywisePolarizedVector
+  by_cases hi : i ∈ support
+  · rw [dif_pos hi]
+    exact (vector_polarization (a i) (b i) ha hb).2 _
+  · simpa only [dif_neg hi] using ha
 
 /-- The reference of a fixed ciphertext slice is its effective
 ciphertext mass multiplied by the gated clear subprobability. -/
