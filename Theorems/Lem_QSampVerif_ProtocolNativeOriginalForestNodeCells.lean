@@ -94,6 +94,7 @@ structure OriginalForestPositiveNodeCell
         read p = nativeAcceptedOutputLinear P A.next (protocolOriginalForestTargetOutput A)
           (nextClock (beforeCCZ := beforeCCZ) R j node) (tail (beforeCCZ := beforeCCZ) (prior := prior) R j node) A.prior
   positive : ∀ p, NativeAcceptedOutputLinear.Positive (read p)
+  zero_of_not_admitted : (¬ ∃ p s, Admit R member j node L a m p s) → ∀ p, read p = 0
 
 private theorem selectedFamily_fromPad (m : Pick) (q : Pads R (currentMember R member j node m) (rank R j node)) :
     let B := selectedFamily R member j node L m
@@ -168,9 +169,14 @@ noncomputable def originalForestPositiveNodeCell
   let h := protocolNativeOriginalForest_selectedTargetObserver_positive P hOut hContext hSeed hRuntime
     hDepth hOffset hPrior R chosen j node place orders slots B a R.π rawFields pick hUse hSyn hBell
     hCode hFields hPick hDataB hFuture
-  exact ⟨h.choose,fun p s hs => by
-    obtain ⟨A,_,_,ht,hp,_,hr⟩ := h.choose_spec.1 p s hs
-    exact ⟨A,ht,hp,hr⟩,h.choose_spec.2.1,h.choose_spec.2.2⟩
+  by_cases ha : ∃ p s, Admit R member j node L a m p s
+  · exact ⟨h.choose,fun p s hs => by
+      obtain ⟨A,_,_,ht,hp,_,hr⟩ := h.choose_spec.1 p s hs
+      exact ⟨A,ht,hp,hr⟩,h.choose_spec.2.1,h.choose_spec.2.2,fun hn => (hn ha).elim⟩
+  · refine ⟨fun _ => 0,fun p s hs => (ha ⟨p,s,hs⟩).elim,fun h => (ha h).elim,?_,fun _ _ => rfl⟩
+    intro p ρ hρ
+    refine ⟨fun _ => by simp,?_⟩
+    simpa using (Complex.nonneg_iff.mp hρ.trace_nonneg).1
 
 end
 
