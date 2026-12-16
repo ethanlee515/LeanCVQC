@@ -59,6 +59,22 @@ theorem originalCCZForestHiddenCompatible_iff (H : Type) (orders : ℕ → Order
   intro recovered
   exact ⟨fun h => funext h,fun h i => congrFun h i⟩
 
+/-- The terminal order average retains each hidden history's inherited
+weight at its own recovered original control tape. -/
+theorem originalCCZForestTerminalControl_mean {H : Type*} [Fintype H] (k : ℕ)
+    (recovered : H → (Fin k → Order)) (weight read : (Fin k → Order) → H → ℝ) :
+    (Fintype.card (Fin k → Order) : ℝ)⁻¹ * (∑ o : Fin k → Order, ∑ h : H,
+      if o = recovered h then weight o h * read o h else 0) =
+      ((Fintype.card Order : ℝ)⁻¹)^k * ∑ h : H, weight (recovered h) h * read (recovered h) h := by
+  rw [Finset.sum_comm]
+  simp only [Fintype.card_fun,Fintype.card_fin,Nat.cast_pow,inv_pow]
+  refine congrArg (_ * ·) (Finset.sum_congr rfl fun h _ => ?_)
+  rw [Finset.sum_eq_single (recovered h)]
+  · rw [if_pos rfl]
+  · intro o _ ho
+    exact if_neg ho
+  · simp
+
 end
 
 end QSampVerif.TriorthogonalCCZ.NativeCCZRun
