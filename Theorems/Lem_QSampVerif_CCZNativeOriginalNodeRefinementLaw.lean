@@ -62,6 +62,17 @@ noncomputable def originalCCZNodeRefinementWeight {v n : ℕ}
           (fun a => ∏ i, clear i (a i)) z
       else 0
 
+theorem originalCCZNodeRefinementWeight_keep {v n : ℕ}
+    (split : Fin 8 ≃ Fin 4 ⊕ Fin 4) (tr : Fin 4 ≃ Bool × Fin 2) (π : Code v)
+    (cap : ℕ) (F : NativePacketPathFields n) (raw : Fin 14 → UseRawRecord v)
+    (q : Mask v) (s : Syn v × Syn v) (d : OriginalDecoderPauliTape v)
+    (clear : Fin 14 → RegisterBasis v 3 → ℂ) (keep : Labels → Prop) {bad : Option (Fin 14)}
+    (z : OriginalCCZNodeRefinement split tr π cap F raw bad) :
+    originalCCZNodeRefinementWeight split tr π cap F raw q s d clear keep z =
+      if keep (originalCCZNodeRefinementLabels (bad := bad) z) then
+        originalCCZNodeRefinementWeight split tr π cap F raw q s d clear (fun _ => True) z else 0 := by
+  cases bad <;> simp only [originalCCZNodeRefinementWeight,if_true]
+
 /-- A normalized parent is either the authenticated clear magic column
 or the unit normalization of its literal arbitrary clear row. -/
 noncomputable def originalCCZNodeRefinementParent {v n : ℕ}

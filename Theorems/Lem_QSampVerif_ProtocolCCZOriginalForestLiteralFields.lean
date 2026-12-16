@@ -87,6 +87,40 @@ theorem onNode_publicFields_eq_literal
       NativePacketPathFields.adaptive P next clock Rounds raw prior :=
   onNode_publicFields_eq_common R member j node L geometry (R.rootAt j).layout rfl raw p prior hPrior
 
+/-- The disclosed member guard compares the strict decoded use labels
+with the actual current order bits at the common original address. -/
+theorem onNode_selected_eq_common
+    (L : OriginalCCZPhysicalBoundaryFamily R member (rank R j node) V x start gates reports split tracks lam C)
+    (geometry : L.HasGeometry)
+    (raw : Path P (start+rank R j node*Rounds) Rounds)
+    (p : R.originalCCZForestSlots lam C (rank R j node) member → Pad (Positions v))
+    (hOrders : (L.witness p).run.orders = R.orders)
+    (b : (Fin 14 → UseDecodedRecord) × (Fin 11 → BellLabel)) :
+    (onNode R member j node L p raw).selected b ↔
+      ∀ i, member j node i = orderedNativeUseMembers (useDecodedBit (b.1 i).2.2)
+        (fun g => R.orders.getD (cczUseControlJob (firstNodeJob (R.rootAt j).before node) i g) false) := by
+  let A := L.witness p
+  let w := onNode R member j node L p raw
+  let e := R.originalCCZRootIndexEquiv A.run (L.originalJobs.trans A.jobs.symm)
+  have he : e j = (geometry p).otherRoot j := Fin.ext rfl
+  have hLen : (A.run.rootAt (e j)).before.length = (R.rootAt j).before.length := by
+    rw [he]
+    exact ((geometry p).otherRoot_beforeLength j).symm
+  have hJob : firstNodeJob (A.run.rootAt (e j)).before node = firstNodeJob (R.rootAt j).before node := by
+    unfold firstNodeJob
+    rw [hLen]
+  have ho (i : Fin 14) : w.order i =
+      (fun g => R.orders.getD (cczUseControlJob (firstNodeJob (R.rootAt j).before node) i g) false) := by
+    funext g
+    change A.run.orders.getD (cczUseControlJob (firstNodeJob (A.run.rootAt (e j)).before node) i g) false = _
+    rw [hOrders,hJob]
+  have hm : w.member w.root = member j := witnessMember_root R member j node L p
+  change w.selected b ↔ _
+  unfold OriginalCCZNodeRealization.selected
+  rw [hm]
+  change (∀ i, member j node i = orderedNativeUseMembers (useDecodedBit (b.1 i).2.2) (w.order i)) ↔ _
+  simp only [ho]
+
 end
 
 end QSampVerif.TriorthogonalCCZ.OriginalCCZPhysicalBoundaryFamily
