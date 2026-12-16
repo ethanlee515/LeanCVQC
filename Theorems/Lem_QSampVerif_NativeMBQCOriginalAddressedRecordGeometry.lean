@@ -40,6 +40,18 @@ def MBQCOriginalCopyChoices.transport {A B : ℕ → Type} (letter : ∀ j, A j 
   | _,0,_ => ()
   | k,h+1,(x,xs) => (letter k x, transport letter (k+1) h xs)
 
+/-- A family equality reindexes the entire chronological word by the
+same cast as the letter-by-letter chart. -/
+theorem MBQCOriginalCopyChoices.transport_eq_cast {A B : ℕ → Type} (e : A = B) (k h : ℕ)
+    (d : MBQCOriginalCopyChoices A k h) :
+    d.transport (fun t => cast (congrFun e t)) k h = cast (congrArg (fun C => MBQCOriginalCopyChoices C k h) e) d := by
+  subst B
+  induction h generalizing k with
+  | zero => exact Subsingleton.elim (α := Unit) _ _
+  | succ h ih =>
+    obtain ⟨x,xs⟩ := d
+    exact Prod.ext rfl (ih (k+1) xs)
+
 /-- The chronological width and the owning copy determine the same
 single-copy record coordinate in both public charts. -/
 theorem mbqcOriginalAddressedWord_geometry {I J : Type} {owner : ℕ → Option I} {owner' : ℕ → Option J}

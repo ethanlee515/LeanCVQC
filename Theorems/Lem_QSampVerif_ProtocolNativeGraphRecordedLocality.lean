@@ -3,6 +3,7 @@ import Theorems.Lem_QSampVerif_NativeMBQCOriginalRankedGraphRecord
 import Theorems.Lem_QSampVerif_NativeMBQCOriginalGraphTerminalGeometry
 import Theorems.Lem_QSampVerif_NativeMBQCOriginalScheduledPlainInput
 import Theorems.Lem_QSampVerif_ProtocolNativeGraphRecordedCopyProduct
+import Theorems.Lem_QSampVerif_ProtocolNativeGraphRecordedPositiveBound
 
 set_option autoImplicit false
 set_option maxHeartbeats 1800000
@@ -76,6 +77,15 @@ def uncheckedTerminalCopy (r : MBQCOriginalRankedGraphRecord P p S cap start)
   mbqcOriginalRosterTerminalCopyFactor p (by simpa only [physicalReadPathEnd_eq_add,Nat.zero_add,hc] using r.last_ge)
     i hi state
 
+theorem uncheckedTerminalCopy_countCast (r : MBQCOriginalRankedGraphRecord P p S cap start)
+    (count : ℕ) (hc : count = r.count) (i : Fin p.length) (hi : 0 < p[i].shape.columns)
+    (frame : ℕ → Bool) (u : MBQCOriginalRosterCoherentSide P.n p S 0)
+    (d : MBQCOriginalDecodedWords r.width 0 count) :
+    r.uncheckedTerminalCopy count hc i hi frame u d = r.uncheckedTerminalCopy r.count rfl i hi frame u
+      (cast (congrArg (MBQCOriginalDecodedWords r.width 0) hc) d) := by
+  subst count
+  rfl
+
 /-- At an admitted strict graph reply, the local recorded factor is
 the unchecked factor on that same literal decoded word. -/
 theorem copyFactor_on_strictChoice (r : MBQCOriginalRankedGraphRecord P p S cap start)
@@ -96,6 +106,29 @@ theorem copyFactor_on_strictChoice (r : MBQCOriginalRankedGraphRecord P p S cap 
   change (if decide (mbqcOriginalAddressedRecordPass owner r.width r.accepts i 0 r.count (r.splitRecord d i))
     then r.uncheckedTerminalCopy r.count rfl i (cols i) frame u d x else 0) = _
   exact if_pos (decide_eq_true hPass)
+
+/-- On an admitted graph reply, a polarized terminal entry uses the
+two unchecked copy columns and the original phase at its master index. -/
+theorem polarizedCopy_on_strictChoice {J : Type*} [DecidableEq J]
+    (r : MBQCOriginalRankedGraphRecord P p S cap start) (copies : J ≃ Fin p.length)
+    (cols : ∀ i : Fin p.length, 0 < p[i].shape.columns)
+    (l b : ℕ → Bool) (u v : MBQCOriginalRosterCoherentSide P.n p S 0)
+    (support : Finset J) (phase : support → Fin 4)
+    (dec : NativeFramedOutcomes r.width r.accepts 0 r.count) (i : J) (x : Fin p[copies i].shape.rows → Bool) :
+    let d := (mbqcOriginalStrictRecordEquiv r.width r.accepts 0 r.count dec).val
+    let left := r.uncheckedTerminalCopy r.count rfl (copies i) (cols (copies i)) l u d x
+    let right := r.uncheckedTerminalCopy r.count rfl (copies i) (cols (copies i)) b v d x
+    (copywisePolarizedVector support (fun j => r.copyVector cols l u (copies j))
+      (fun j => r.copyVector cols b v (copies j)) phase i).ofLp (r.decodedCopies dec (copies i),x) =
+      if h : i ∈ support then (2⁻¹ : ℂ) * (left + zPhase (phase ⟨i,h⟩) * right) else left := by
+  intro d left right
+  by_cases h : i ∈ support
+  · simp only [copywisePolarizedVector,dif_pos h,WithLp.ofLp_smul,WithLp.ofLp_add,
+      Pi.smul_apply,Pi.add_apply,smul_eq_mul,copyVector,
+      r.copyFactor_on_strictChoice cols (copies i) l u dec x,
+      r.copyFactor_on_strictChoice cols (copies i) b v dec x,left,right,d]
+  · simp only [copywisePolarizedVector,dif_neg h,copyVector,WithLp.ofLp_toLp,left,
+      r.copyFactor_on_strictChoice cols (copies i) l u dec x,d]
 
 /-- A selected real copy has the same unchecked clear column under
 changes to other original preparation jobs, with its own plan and
@@ -136,6 +169,119 @@ theorem uncheckedTerminalCopy_transport (r : MBQCOriginalRankedGraphRecord P p S
     (fun k => p[k].choice.mode) (fun k => q[k].choice.mode) step r.raw i hLocal hpCol hqCol frame
     r.angle t.angle r.label t.label d
     (fun k hk => ⟨r.transport_angle_heq h k hk,r.transport_label_heq h k⟩) U W hInitial
+
+/-- Use the common unrestricted decoded-word equivalence to transport
+the unchecked copy column directly between two original rosters. -/
+theorem uncheckedTerminalCopy_transport_cast (r : MBQCOriginalRankedGraphRecord P p S cap start)
+    (h : p.map MBQCCopyPlan.dimensions = q.map MBQCCopyPlan.dimensions) (i : Fin p.length)
+    (hpCol : 0 < p[i].shape.columns) (hqCol : 0 < q[mbqcOriginalRosterGeometryCopies h i].shape.columns)
+    (hPlan : p[i] = q[mbqcOriginalRosterGeometryCopies h i]) (hReal : p[i].shape.trapColor = none)
+    (u : MBQCOriginalRosterCoherentSide P.n p S 0) (v : MBQCOriginalRosterCoherentSide P.n q S 0)
+    (hCharge : mbqcOriginalRosterGeometryCharacters h 0 u.charge = v.charge)
+    (frame : ℕ → Bool) (d : MBQCOriginalDecodedWords r.width 0 r.count) :
+    let j := mbqcOriginalRosterGeometryCopies h i
+    let t := r.transport h
+    let d' := cast (r.decodedWords_geometry h) d
+    let row := finCongr (congrArg Prod.fst (mbqcOriginalRosterGeometry_copy_dimensions h i))
+    r.uncheckedTerminalCopy r.count rfl i hpCol frame u d =
+      t.uncheckedTerminalCopy t.count rfl j hqCol frame v d' ∘ Equiv.arrowCongr row (Equiv.refl Bool) := by
+  intro j t d' row
+  let ht : r.count = t.count := congrArg List.sum (mbqcOriginalRoster_geometry_clocks h).1
+  let hw := mbqcOriginalRosterCuts_widthGeometry (S := S) h cap
+    (fun k => p[k].choice.mode) (fun k => q[k].choice.mode) (fun n => nativePacketProverStep P (start+n))
+  let word := d.transport (fun k => cast (congrArg NativeMeasuredWord (hw k))) 0 r.count
+  have hFamily : (fun k => NativeMeasuredWord (r.width k)) = (fun k => NativeMeasuredWord (t.width k)) :=
+    funext fun k => congrArg NativeMeasuredWord (hw k)
+  have hWord : word = cast (congrArg (fun A => MBQCOriginalCopyChoices A 0 r.count) hFamily) d :=
+    MBQCOriginalCopyChoices.transport_eq_cast hFamily 0 r.count d
+  have hCast : cast (congrArg (MBQCOriginalDecodedWords t.width 0) ht) word = d' := by
+    rw [hWord,cast_cast]
+  refine (r.uncheckedTerminalCopy_transport h i hpCol hqCol hPlan hReal u v hCharge frame d).trans ?_
+  exact congrArg (fun f => f ∘ Equiv.arrowCongr row (Equiv.refl Bool))
+    ((t.uncheckedTerminalCopy_countCast r.count ht j hqCol frame v word).trans
+      (congrArg (t.uncheckedTerminalCopy t.count rfl j hqCol frame v) hCast))
+
+/-- An admitted polarized real copy keeps its clear entries along
+the same local source and decoded-word coordinates. -/
+theorem polarizedCopy_transport {J : Type*} [DecidableEq J]
+    (r : MBQCOriginalRankedGraphRecord P p S cap start)
+    (h : p.map MBQCCopyPlan.dimensions = q.map MBQCCopyPlan.dimensions) (copies : J ≃ Fin p.length)
+    (cp : ∀ i : Fin p.length, 0 < p[i].shape.columns) (cq : ∀ i : Fin q.length, 0 < q[i].shape.columns)
+    (i : J) (hPlan : p[copies i] = q[mbqcOriginalRosterGeometryCopies h (copies i)])
+    (hReal : p[copies i].shape.trapColor = none)
+    (left right : MBQCOriginalRosterCoherentSide P.n p S 0)
+    (left' right' : MBQCOriginalRosterCoherentSide P.n q S 0)
+    (hl : mbqcOriginalRosterGeometryCharacters h 0 left.charge = left'.charge)
+    (hr : mbqcOriginalRosterGeometryCharacters h 0 right.charge = right'.charge)
+    (l b : ℕ → Bool) (support : Finset J) (phase : support → Fin 4)
+    (d : NativeFramedOutcomes r.width r.accepts 0 r.count) :
+    let t := r.transport h
+    let copies' := copies.trans (mbqcOriginalRosterGeometryCopies h)
+    let row := finCongr (congrArg Prod.fst (mbqcOriginalRosterGeometry_copy_dimensions h (copies i)))
+    ∀ (d' : NativeFramedOutcomes t.width t.accepts 0 t.count),
+    (mbqcOriginalStrictRecordEquiv t.width t.accepts 0 t.count d').val =
+      cast (r.decodedWords_geometry h) (mbqcOriginalStrictRecordEquiv r.width r.accepts 0 r.count d).val →
+    ∀ x : Fin p[copies i].shape.rows → Bool,
+    (copywisePolarizedVector support (fun j => r.copyVector cp l left (copies j))
+      (fun j => r.copyVector cp b right (copies j)) phase i).ofLp (r.decodedCopies d (copies i),x) =
+    (copywisePolarizedVector support (fun j => t.copyVector cq l left' (copies' j))
+      (fun j => t.copyVector cq b right' (copies' j)) phase i).ofLp
+      (t.decodedCopies d' (copies' i),x ∘ row.symm) := by
+  intro t copies' row d' hWord x
+  have hL := congrFun (r.uncheckedTerminalCopy_transport_cast h (copies i) (cp (copies i)) (cq (copies' i))
+    hPlan hReal left left' hl l (mbqcOriginalStrictRecordEquiv r.width r.accepts 0 r.count d).val) x
+  have hR := congrFun (r.uncheckedTerminalCopy_transport_cast h (copies i) (cp (copies i)) (cq (copies' i))
+    hPlan hReal right right' hr b (mbqcOriginalStrictRecordEquiv r.width r.accepts 0 r.count d).val) x
+  rw [r.polarizedCopy_on_strictChoice copies cp l b left right support phase d i x,
+    t.polarizedCopy_on_strictChoice copies' cq l b left' right' support phase d' i (x ∘ row.symm)]
+  dsimp only at hL hR ⊢
+  rw [hWord]
+  by_cases hi : i ∈ support
+  · simp only [dif_pos hi]
+    exact congrArg₂ (fun a c => (2⁻¹ : ℂ) * (a + zPhase (phase ⟨i,hi⟩) * c)) hL hR
+  · simp only [dif_neg hi]
+    exact hL
+
+/-- The local polarized product factors indexed in their physical
+rosters agree on the selected real copy. -/
+theorem polarizedPhysicalCopy_transport {J : Type*} [DecidableEq J]
+    (r : MBQCOriginalRankedGraphRecord P p S cap start)
+    (h : p.map MBQCCopyPlan.dimensions = q.map MBQCCopyPlan.dimensions) (copies : J ≃ Fin p.length)
+    (cp : ∀ i : Fin p.length, 0 < p[i].shape.columns) (cq : ∀ i : Fin q.length, 0 < q[i].shape.columns)
+    (i : Fin p.length) (hPlan : p[i] = q[mbqcOriginalRosterGeometryCopies h i]) (hReal : p[i].shape.trapColor = none)
+    (left right : MBQCOriginalRosterCoherentSide P.n p S 0)
+    (left' right' : MBQCOriginalRosterCoherentSide P.n q S 0)
+    (hl : mbqcOriginalRosterGeometryCharacters h 0 left.charge = left'.charge)
+    (hr : mbqcOriginalRosterGeometryCharacters h 0 right.charge = right'.charge)
+    (l b : ℕ → Bool) (support : Finset J) (phase : support → Fin 4)
+    (d : NativeFramedOutcomes r.width r.accepts 0 r.count) :
+    let t := r.transport h
+    let copies' := copies.trans (mbqcOriginalRosterGeometryCopies h)
+    let j := mbqcOriginalRosterGeometryCopies h i
+    let row := finCongr (congrArg Prod.fst (mbqcOriginalRosterGeometry_copy_dimensions h i))
+    ∀ (d' : NativeFramedOutcomes t.width t.accepts 0 t.count),
+    (mbqcOriginalStrictRecordEquiv t.width t.accepts 0 t.count d').val =
+      cast (r.decodedWords_geometry h) (mbqcOriginalStrictRecordEquiv r.width r.accepts 0 r.count d).val →
+    let a := copywisePolarizedVector support (fun k => r.copyVector cp l left (copies k))
+      (fun k => r.copyVector cp b right (copies k)) phase
+    let a' := copywisePolarizedVector support (fun k => t.copyVector cq l left' (copies' k))
+      (fun k => t.copyVector cq b right' (copies' k)) phase
+    let A := copies.piCongr (Z := fun m => EuclideanSpace ℂ (r.RecordedCopyBasis m)) (fun m => Equiv.refl _) a
+    let B := copies'.piCongr (Z := fun m => EuclideanSpace ℂ (t.RecordedCopyBasis m)) (fun m => Equiv.refl _) a'
+    ∀ x : Fin p[i].shape.rows → Bool, (A i).ofLp (r.decodedCopies d i,x) =
+      (B j).ofLp (t.decodedCopies d' j,x ∘ row.symm) := by
+  obtain ⟨k,rfl⟩ := copies.surjective i
+  intro t copies' j row d' hWord a a' A B x
+  have hA : A (copies k) = a k := copies.piCongr_apply_apply
+    (W := fun m => EuclideanSpace ℂ (r.RecordedCopyBasis (copies m)))
+    (Z := fun m => EuclideanSpace ℂ (r.RecordedCopyBasis m)) (fun m => Equiv.refl _) a k
+  have hB : B (copies' k) = a' k := copies'.piCongr_apply_apply
+    (W := fun m => EuclideanSpace ℂ (t.RecordedCopyBasis (copies' m)))
+    (Z := fun m => EuclideanSpace ℂ (t.RecordedCopyBasis m)) (fun m => Equiv.refl _) a' k
+  change (A (copies k)).ofLp (r.decodedCopies d (copies k),x) =
+    (B (copies' k)).ofLp (t.decodedCopies d' (copies' k),x ∘ row.symm)
+  rw [hA,hB]
+  exact r.polarizedCopy_transport h copies cp cq k hPlan hReal left right left' right' hl hr l b support phase d d' hWord x
 
 end
 
