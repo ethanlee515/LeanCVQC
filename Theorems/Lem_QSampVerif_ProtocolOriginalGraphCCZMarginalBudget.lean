@@ -71,9 +71,9 @@ def OriginalRosterGraphCCZBudgetTransportSpec
     (r : MBQCOriginalRankedGraphRecord P (Plans v d bits π jobs tapes) S cap start)
     (copies : J ≃ Fin (Plans v d bits π jobs tapes).length)
     (cp : ∀ i : Fin (Plans v d bits π jobs tapes).length, 0 < (Plans v d bits π jobs tapes)[i].shape.columns)
-    (cq : ∀ i : Fin (Plans v d bits π' jobs tapes').length, 0 < (Plans v d bits π' jobs tapes')[i].shape.columns) : Prop :=
-  let t := r.transport h
-  let e := copies.trans (mbqcOriginalRosterGeometryCopies h)
+    (cq : ∀ i : Fin (Plans v d bits π' jobs tapes').length, 0 < (Plans v d bits π' jobs tapes')[i].shape.columns)
+    (t : MBQCOriginalRankedGraphRecord P (Plans v d bits π' jobs tapes') S cap start)
+    (e : J ≃ Fin (Plans v d bits π' jobs tapes').length) : Prop :=
   let p := Plans v d bits π jobs tapes
   let q := Plans v d bits π' jobs tapes'
   let s := L.originalRosterTerminalByLeaf
@@ -88,8 +88,11 @@ def OriginalRosterGraphCCZBudgetTransportSpec
       (keep : NativeFramedOutcomes t.width t.accepts 0 t.count → Prop),
     let u := copywisePolarizedVector support (fun i => r.copyVector cp l left (copies i)) (fun i => r.copyVector cp b right (copies i)) phase
     let u' := copywisePolarizedVector support (fun i => t.copyVector cq l left' (e i)) (fun i => t.copyVector cq b right' (e i)) phase
+    ∀ (ht : r.transport h = t) (he : copies.trans (mbqcOriginalRosterGeometryCopies h) = e),
     let label (dec : MBQCOriginalDecodedWords t.width 0 t.count) (a : Drop s' → Bool) (i : {i : J // copies i ∈ L.originalRosterGraphCCZCopies}) :=
-      (r.graphCopyClearLabel_geometry h s s' hs (copies i.val)).symm (t.graphCopyClearLabelOf s' dec a (e i.val))
+      (r.graphCopyClearLabel_geometry h s s' hs (copies i.val)).symm
+        (cast (congrArg₂ (fun T i => T.GraphCopyClearLabel s' i) ht.symm
+          (congrArg (fun E : J ≃ Fin q.length => E i.val) he.symm)) (t.graphCopyClearLabelOf s' dec a (e i.val)))
     ∀ z : ∀ i : {i : J // copies i ∈ L.originalRosterGraphCCZCopies}, r.GraphCopyClearLabel s (copies i.val),
       (∑ dec : MBQCOriginalDecodedWords t.width 0 t.count, ∑ a : Drop s' → Bool,
         if label dec a = z then t.recordedTensorGatedClearMass e s' keep u' dec a else 0) ≤
@@ -106,10 +109,16 @@ theorem originalRosterGraphCCZBudget_transport
     (r : MBQCOriginalRankedGraphRecord P (Plans v d bits π jobs tapes) S cap start)
     (copies : J ≃ Fin (Plans v d bits π jobs tapes).length)
     (cp : ∀ i : Fin (Plans v d bits π jobs tapes).length, 0 < (Plans v d bits π jobs tapes)[i].shape.columns)
-    (cq : ∀ i : Fin (Plans v d bits π' jobs tapes').length, 0 < (Plans v d bits π' jobs tapes')[i].shape.columns) :
-    OriginalRosterGraphCCZBudgetTransportSpec L R h hs r copies cp cq := by
+    (cq : ∀ i : Fin (Plans v d bits π' jobs tapes').length, 0 < (Plans v d bits π' jobs tapes')[i].shape.columns)
+    (t : MBQCOriginalRankedGraphRecord P (Plans v d bits π' jobs tapes') S cap start)
+    (e : J ≃ Fin (Plans v d bits π' jobs tapes').length) :
+    OriginalRosterGraphCCZBudgetTransportSpec L R h hs r copies cp cq t e := by
   delta OriginalRosterGraphCCZBudgetTransportSpec
-  intro t e p q s s' _ _ left right left' right' hl hr l b support phase keep u u' label z
+  intro p q s s' _ _ left right left' right' hl hr l b support phase keep u u' ht he
+  subst t e
+  let t := r.transport h
+  let e := copies.trans (mbqcOriginalRosterGeometryCopies h)
+  intro label z
   let retained (i : J) := copies i ∈ L.originalRosterGraphCCZCopies
   have hNorm (i : J) : ‖u' i‖ ≤ 1 :=
     t.polarizedRecordedCopyVector_norm_le e cq left' right' l b support phase i
@@ -133,7 +142,7 @@ theorem originalRosterGraphCCZBudget_transport
   refine (le_of_eq ?_).trans (hMass.trans_eq hBudget.symm)
   refine Finset.sum_congr rfl fun dec _ => Finset.sum_congr rfl fun a _ => ?_
   by_cases ha : ∀ i : {i // retained i}, t.graphCopyClearLabelOf s' dec a (e i.val) = z' i
-  · simp only [if_pos ha]
+  · simp only [if_pos ha,t,e]
   · simp only [if_neg ha]
 
 /-- Fixing a retained physical copy's reported and omitted clear rows fixes
@@ -199,6 +208,38 @@ theorem originalRosterGraphCCZGatedColumn_onLocalLabel
     (congrArg he hLocal').trans (he.apply_symm_apply _)
   have eq := originalRosterCCZColumn_onLocalLabel L R hCode h hSelect hs leaf hKind r copies cp cq
   exact eq left right left' right' hl hr l b support phase dl dr al ar hLabel
+
+omit [Fintype J] [DecidableEq J] in
+/-- Every local label of the transported record has a representative on the
+reference record's full decoded-and-discarded chart. -/
+theorem originalRosterGraphCCZLabel_reference
+    (L : FourRosterReplay v d bits base ambient sourceRounds gates reports π jobs tapes keys)
+    (R : FourRosterReplay v d bits base ambient sourceRounds' gates reports π' jobs tapes' keys')
+    (h : (Plans v d bits π jobs tapes).map MBQCCopyPlan.dimensions =
+      (Plans v d bits π' jobs tapes').map MBQCCopyPlan.dimensions)
+    (hs : ∀ a, mbqcOriginalRosterGeometryRows h (L.originalRosterTerminalByLeaf a) = R.originalRosterTerminalByLeaf a)
+    (r : MBQCOriginalRankedGraphRecord P (Plans v d bits π jobs tapes) S cap start)
+    (copies : J ≃ Fin (Plans v d bits π jobs tapes).length) :
+    let t := r.transport h
+    let e := copies.trans (mbqcOriginalRosterGeometryCopies h)
+    let s := L.originalRosterTerminalByLeaf
+    let s' := R.originalRosterTerminalByLeaf
+    ∀ (dr : MBQCOriginalDecodedWords t.width 0 t.count) (ar : Drop s' → Bool),
+    ∃ (dl : MBQCOriginalDecodedWords r.width 0 r.count) (al : Drop s → Bool),
+      ∀ i : J, r.graphCopyClearLabelOf s dl al (copies i) =
+        (r.graphCopyClearLabel_geometry h s s' hs (copies i)).symm (t.graphCopyClearLabelOf s' dr ar (e i)) := by
+  intro t e s s' dr ar
+  let decoded := Equiv.cast (r.decodedWords_geometry h)
+  let discarded := mbqcOriginalTerminalDiscardedWordsEquiv (mbqcOriginalRosterGeometryRows h) s s' hs
+  let dl := decoded.symm dr
+  let al := discarded.symm ar
+  refine ⟨dl,al,fun i => ?_⟩
+  have hLabel := r.graphCopyClearLabelOf_geometry h s s' hs dl al (copies i)
+  change r.graphCopyClearLabel_geometry h s s' hs (copies i) (r.graphCopyClearLabelOf s dl al (copies i)) =
+    t.graphCopyClearLabelOf s' (decoded dl) (discarded al) (e i) at hLabel
+  rw [decoded.apply_symm_apply,discarded.apply_symm_apply] at hLabel
+  let E := r.graphCopyClearLabel_geometry h s s' hs (copies i)
+  exact (E.symm_apply_apply _).symm.trans (congrArg E.symm hLabel)
 
 end
 
